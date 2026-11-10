@@ -4,6 +4,7 @@
  * SWOS DOS Reversed by Zlatko Karakaš (https://github.com/zlatkok)
  */
 #include "text_render.h"
+#include "career_run.h"
 #include "display.h"
 #ifdef SWOS_SDL_BUILD
 #include <stdint.h>
@@ -112,6 +113,7 @@ static void blitGlyphBitplanes(uint16_t sprIdx, int16_t dstX, int16_t dstY,
 #ifdef SWOS_SDL_BUILD
 static void blitStringToFrontBuffer(uint16_t sprIdx, int16_t x, int16_t y, uint16_t planeMask)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     /* planeMask is the color value here (DrawMenuText passes `color`).
      *
      * Do NOT apply cameraXMod320/cameraYMod320 on SDL. Those are Amiga
@@ -128,6 +130,7 @@ static void blitStringToFrontBuffer(uint16_t sprIdx, int16_t x, int16_t y, uint1
 #else
 static void blitStringToFrontBuffer(uint16_t sprIdx, int16_t x, int16_t y, uint16_t planeMask)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     SpriteGraphics **sprGfxTable = (SpriteGraphics **)_spriteGraphicsPtr;
 
     /* Look up glyph sprite header */

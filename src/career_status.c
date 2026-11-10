@@ -38,6 +38,7 @@
 #include "uefa_coef.h"
 #include "conti_season.h"
 #include "test_rules.h"
+#include "career_run.h"
 #include "comp_identity.h"
 #include "diy_competition.h"
 #include "endian_helpers.h"
@@ -1426,6 +1427,8 @@ void MaybeSackManagerAfterSeasonReview(void) {
             return;
     }
 #endif
+    if (CareerRun_Active())      /* a test run plays its seasons out: nobody is sacked (career_run.h) */
+        return;
 
     _currentMessage = CHAIRMAN_WE_DIDNT_RENEW_YOUR_CONTRACT;
     ShowChairmanMessage();
@@ -1547,6 +1550,8 @@ performance_warning_active:
             goto done_performance;
         if (_competitionSlotUpdatedFlag != 0)
             goto done_performance;
+        if (CareerRun_Active())      /* a test run plays its seasons out: nobody is sacked (career_run.h) */
+            goto done_performance;
         /* Sacked for poor performance */
         _currentMessage = CHAIRMAN_YOURE_SACKED_2;
         ShowChairmanMessage();
@@ -1633,6 +1638,8 @@ done_performance:
         if (_careerTeamLostMatch != 0)
             return;
         if (_competitionSlotUpdatedFlag != 0)
+            return;
+        if (CareerRun_Active())      /* a test run plays its seasons out: nobody is sacked (career_run.h) */
             return;
         _currentMessage = CHAIRMAN_YOURE_SACKED;
         ShowChairmanMessage();

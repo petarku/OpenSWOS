@@ -7,6 +7,7 @@
 #include <stdio.h>   /* SWOS_MENU_NAV_LOG */
 #include <stdlib.h>
 #endif
+#include "career_run.h"
 #include "menu_system.h"
 #include "display.h"
 #include "game_utils.h"
@@ -363,6 +364,7 @@ read_next_key:
 __attribute__((used, externally_visible))
 void BlitterCopyOverlayToScreen(void)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     /* Called at the end of DrawMenu (and at the end of LoadFileEx).
      * By that point WaitForVSync has already swapped buffers, so
      * `frontbufferBasePtr` points at the POST-swap buffer (the one the
@@ -386,6 +388,7 @@ void BlitterCopyOverlayToScreen(void)
 __attribute__((used, externally_visible))
 void BlitterCopyOverlayToScreen(void)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     uint32_t srcAddr;
 
     /* Enable blitter DMA */
@@ -587,6 +590,7 @@ void DrawMenuBackWithCheck(MenuEntry *entry)
 __attribute__((used, externally_visible))
 void DrawBackAllItems(uint16_t maxItems, MenuEntry *firstEntry)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     int16_t i;
     MenuEntry *entry = firstEntry;
 
@@ -2101,6 +2105,7 @@ void MenuProc(void)
         if (ShirtEdit_Frame())
             return;
     }
+    { extern void CareerRun_Tick(void); CareerRun_Tick(); }   /* a debugger's "play N seasons" (career_run.h) */
 
     menu = (Menu *)_currentMenu;
     selectedEntry = menu->selectedEntry;

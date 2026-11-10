@@ -4,6 +4,7 @@
  * SWOS DOS Reversed by Zlatko Karakaš (https://github.com/zlatkok)
  */
 #include "blitter.h"
+#include "career_run.h"
 #include "text_render.h"
 #include "display.h"
 #include "swos_types.h"
@@ -110,6 +111,7 @@ static const uint16_t lastWordMaskTable[16] = {
 static void blitterSpanCore(uint8_t *plane, uint16_t xBit, uint16_t width,
                             uint16_t height, uint16_t d5, uint16_t d6)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     uint16_t d7, d0;
 
     /* ---- Left edge ---- */
@@ -202,6 +204,7 @@ static void blitterSpanCore(uint8_t *plane, uint16_t xBit, uint16_t width,
 static void blitterSpanCoreMasked(uint8_t *plane, uint16_t xBit, uint16_t width,
                                   uint16_t height, uint16_t colorBit, uint16_t custom_unused)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     uint16_t d5, d6;
 
     (void)custom_unused;
@@ -298,6 +301,7 @@ static void fillRectChunky(uint16_t x0, uint16_t y0, uint16_t w, uint16_t h,
 __attribute__((used, externally_visible))
 void FillRectangle(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     uint8_t *buf = (uint8_t *)_frontbufferBasePtr + _menu_draw_x_offset;
     uint16_t wrapRows;
     int16_t overflow;

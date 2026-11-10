@@ -4,6 +4,7 @@
  * SWOS DOS Reversed by Zlatko Karakaš (https://github.com/zlatkok)
  */
 #include "display.h"
+#include "career_run.h"
 #include "game_types.h"
 #include "swos_types.h"
 #include <string.h>
@@ -1077,6 +1078,7 @@ void DoubleBufferSwapSequence(void)
 __attribute__((used, externally_visible))
 void BlitterCopyPanelToScreen2(void)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     /* Paint the menu BG into BOTH buffers, not just the drawing target.
      *
      * Long-standing flicker bug (since the C port — present on both the
@@ -1120,6 +1122,7 @@ void BlitterCopyPanelToScreen2(void)
 __attribute__((used, externally_visible))
 void BlitterCopyPanelToScreen2(void)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     /* Enable blitter DMA and wait for idle */
     _custom->dmacon = (uint16_t)DMACON_BLT_ON;
     (void)(_custom->dmaconr & (1u << 14));
@@ -1348,6 +1351,7 @@ void BlitQueueDrain(void)
 __attribute__((used, externally_visible))
 void BlitterCopyPanelToScreen(void)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     uint8_t *dst = (uint8_t *)_frontbufferBasePtr;
     /* (frontbufferMaskBuffer is a static array, address always non-null.) */
     if (dst)
@@ -1357,6 +1361,7 @@ void BlitterCopyPanelToScreen(void)
 __attribute__((used, externally_visible))
 void BlitterCopyPanelToScreen(void)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
     /* Wait for blitter idle */
     _custom->dmacon = (uint16_t)DMACON_BLT_ON;
     (void)(_custom->dmaconr & (1u << 14));

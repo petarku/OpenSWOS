@@ -4,6 +4,7 @@
  * SWOS DOS Reversed by Zlatko Karakaš (https://github.com/zlatkok)
  */
 #include "game_utils.h"
+#include "career_run.h"
 #include "goal_ring.h"
 #include "game_types.h"
 #include "deterministic.h"
@@ -40,6 +41,7 @@ extern int Platform_VBlank(void);
 __attribute__((used, externally_visible))
 void WaitForVSync(void)
 {
+    if (gCareerRunQuiet) return;    /* a test run paints nothing (career_run.h) */
 #ifdef SWOS_SDL_BUILD
     /* On the Amiga, WaitForVSync was a busy spin on `waitingInterrupt`
      * which the Level-3 ISR cleared after running the buffer-swap +
