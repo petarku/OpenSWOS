@@ -44,6 +44,8 @@ volatile int32_t gCareerRunPasses;
 volatile int32_t gCareerRunSackings;
 volatile int32_t gCareerRunQuiet;
 volatile int32_t gCareerRunShow;
+volatile int32_t gCareerRunStopAtEnd;
+volatile int32_t gCareerRunRollover;
 
 int32_t CareerRun_Active(void) { return gCareerRunSeasons > 0; }
 
@@ -120,7 +122,7 @@ static void career_screen(void)
                  * season's own screen (CareerRun_Tick) -- a run hands over a career that can
                  * be played on, not its end-of-season screen. Without CONTINUE (the last
                  * season of the career) this screen is where it ends. */
-                if (entry_with((MenuEntryFn)ContinueCareer) < 0) {
+                if (gCareerRunStopAtEnd || entry_with((MenuEntryFn)ContinueCareer) < 0) {
                     stop(CAREER_RUN_DONE);
                     return;
                 }
@@ -156,7 +158,10 @@ void CareerRun_Tick(void)
         gCareerRunSackings = 0;
         s_seasonOver = 0;
         s_sackSeen = 0;
-        s_continuing = 0;
+        /* gCareerRunRollover: no season to play -- only on from here (the end-of-season
+         * screen, or the results and tables after it) to the next season's own screen. */
+        s_continuing = gCareerRunRollover != 0;
+        gCareerRunRollover = 0;
         gCareerRunQuiet = gCareerRunShow == 0;
         /* Started ON a season-end screen: that season is over already, not one to count. */
         s_endSeason = menu->onInit == CareerOverInit ? (int32_t)_currentSeasonShowing : -1;

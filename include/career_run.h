@@ -40,6 +40,14 @@ extern volatile int32_t gCareerRunSackings;  /* read: times the manager was sack
  * is, still run. The menu is painted again when the run stops. */
 extern volatile int32_t gCareerRunQuiet;
 extern volatile int32_t gCareerRunShow;      /* write 1 before starting: paint as usual, to watch */
+/* Write 1 before starting: stop ON the last season's end-of-season screen, CONTINUE CAREER not
+ * pressed -- the one place a job offer can be ACCEPTED (during a season it can only be
+ * considered), so where a test of a job offer has to be handed the game. */
+extern volatile int32_t gCareerRunStopAtEnd;
+/* Write 1 (with gCareerRunSeasons = 1) before starting: play no season, only go on from the
+ * end-of-season screen -- CONTINUE CAREER, every competition's results and tables, the
+ * memos -- to the next season's own screen. After a job offer was accepted there, say. */
+extern volatile int32_t gCareerRunRollover;
 
 /* 1 while a run is on. The chairman sacks nobody then (career_status.c): a run is there to
  * play its seasons out with the club it started with, and results taken by VIEW RESULT got
