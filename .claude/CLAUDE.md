@@ -43,6 +43,9 @@ when to read it) and every path the project uses — repos, tools, servers, save
 before changing squads, prices, starting lineups, team IDs, world packages, rating logic or
 Challenge Cup menus/draws. Its maintenance procedure requires regenerating the affected
 world's club and national pools and rebuilding both targets after team-data/rating changes.
+For Amiga installation or missing features, follow that document's
+[deployment checks](../docs/CHALLENGE_CUP.md#installing-into-amiberry-or-another-drawer):
+verify the executable and matching team data in the actual mounted drawer.
 
 ## Building
 

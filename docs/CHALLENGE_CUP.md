@@ -23,6 +23,11 @@ penalties; a defeat or leaving a match ends the run. Backing out before kick-off
 does not play the round. NEW DRAW retains your team. Runs are not saved and player
 condition resets between rounds. Opponents can repeat between separate cups.
 
+Guest clubs may have a blank country on the pre-match screen: their team file
+groups clubs by confederation, and the installed dataset may not supply each
+club's country. The user accepted leaving this blank when country data is absent
+(2026-11-28, Rahimo as the first opponent); do not infer a country from the squad.
+
 ## Prepared groups and ratings
 
 `scripts/challenge_groups.py` generates nine club groups and nine national groups
@@ -109,6 +114,50 @@ On this Windows machine, the source folders used for the current tables were:
   (26/27, with `WORLD.ini` in the parent folder).
 
 These are source locations to verify, not a promise that their contents stay fixed.
+
+## Installing into Amiberry or another drawer
+
+Challenge Cup's menus and rating pools are compiled into `SWOS2`. Installing
+challenge-pack mods or copying menu JSON does not add this feature to an older
+executable. The separate CHALLENGES packs are a different feature.
+
+On 2026-11-28, Amiberry's installed `SWOS2` still identified itself as `30148ef4`
+(2026-11-25), predating Challenge Cup commit `57a7277e`. It had no `CHALLENGE CUP`
+or random-team chooser strings and its SHA-256 matched the stale
+`dist/amiberry-drop/SWOS/SWOS2`. The current `bin/SWOS2` and
+`dist/SWOS-Amiga-full/SWOS/SWOS2` were already `e466bd71`. The installed
+`data/MODS` already enabled `menus2020`: the executable had missed the update.
+The old `amiberry-drop` was a partial overlay, not a full game drawer.
+
+The local installed drawer is
+`C:/Users/A7126/Amiberry/HardDrives/Shared/SWOS`. Amiberry's `default.uae`
+configurations mount Shared as DH2; the drawer's `SWOS` launcher runs `SWOS2`.
+Verify the active configuration and launcher when diagnosing another installation.
+
+1. Select the intended release/worktree. Check the source executable's embedded
+   build ID and that it contains the Challenge Cup chooser. A successful build
+   updates `bin/`, not every installed drawer or old staging folder.
+2. Check the destination's world and team-data variant against the executable's
+   prepared pools. `e466bd71` uses FC27-adjusted England, France, Germany, Italy
+   and Spain (`TEAM.008/013/014/020/035`); the plain package uses different pools
+   despite sharing the same world fingerprint. Deploy a matching executable/data
+   pair; retain the user's chosen variant when preparing a different release.
+3. Back up replaced files. Copy the verified release's `SWOS2`, matching
+   `OpenSWOS.slave`, and any changed team files to the actual mounted drawer.
+   Preserve saves and `data/MODS`; SWOS United requires `menus2020` there, and
+   World 26/27 requires `world2627*`. Use the complete release for a new install.
+4. Verify SHA-256 equality at the destination after copying, for the executable
+   and changed data. Check all world `TEAM.*` against the selected release;
+   a matching build stamp alone does not prove the pools match installed squads.
+5. Restart the game to load the replacement executable, then check
+   COMPETE -> PRESET COMPETITION -> CHALLENGE CUP and both club/national choices.
+   Report file verification and runtime verification separately.
+
+The 2026-11-28 repair installed the `e466bd71` release and its five FC27 team
+files, retaining the existing world/mod settings and saves. The installed 72
+base-world team files and 107 World 26/27 team files were compared with the
+release. The agent did not run Amiberry during deployment; the user subsequently
+reported reaching Rahimo as the first Challenge Cup opponent.
 
 ## Implementation map
 
