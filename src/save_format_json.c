@@ -671,14 +671,23 @@ static int json_out_emit(const char *chunk, int chunk_len, void *ud)
 }
 
 /* One up-front allocation for a writer whose output is known to be large: one block has no
- * old + new transient, so it succeeds where growing cannot. A failure is not fatal: growing
- * still gets its chance (the file may come out smaller than the estimate). */
+ * old + new transient, so it succeeds where growing cannot. When the whole estimate is not
+ * free, the largest block that is (128 KB steps, down to 512 KB): a World 2026-27 career on an
+ * 8 MB A1200 had 1.62 MB of fast RAM free at its end-of-season SAVE, the 1.75 MB estimate
+ * failed, growing then needed old + new and failed too -- "NOT ENOUGH MEMORY TO SAVE" for a
+ * file of about 1.2 MB (the5ar, 2026-11-28). A failure is not fatal: growing still gets its
+ * chance (the file may come out smaller than the estimate). */
 static void json_out_reserve(JsonOutBuf *o, size_t want)
 {
-    char *p;
+    char *p = NULL;
     if (o->ptr || o->oom)
         return;
-    p = (char *)swos_io_realloc(NULL, (uint32_t)want);
+    for (;;) {
+        p = (char *)swos_io_realloc(NULL, (uint32_t)want);
+        if (p || want <= 0x80000)
+            break;
+        want -= 0x20000;
+    }
     if (!p)
         return;
     o->ptr = p;
