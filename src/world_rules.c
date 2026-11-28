@@ -59,11 +59,25 @@ static const char *slug(void)
     return s;
 }
 
+/* The rules as last read, again until a setting or the world changes: WorldRules_On is asked per
+ * player per simulated match (cpu_kept, ~31,000 results in a World 2026-27 rollover), and each
+ * answer was the mod's name built and every setting compared by name, case-blind. */
+extern uint32_t ModApi_SettingsGeneration(void);
+static uint32_t s_rulesGen;
+static int32_t  s_rulesWorld = -1;
+static uint8_t  s_rulesOn[WRULE_COUNT];
+
 int32_t WorldRules_On(int32_t r)
 {
     if (!WorldRules_World() || (uint32_t)r >= WRULE_COUNT)
         return 0;
-    return ModApi_SettingInt(slug(), kKeys[r], 1) != 0;     /* (every one ON by default, as the Mod) */
+    if (s_rulesGen != ModApi_SettingsGeneration() || s_rulesWorld != (int32_t)World_Current()) {
+        for (int32_t k = 0; k < WRULE_COUNT; k++)   /* (every one ON by default, as the Mod) */
+            s_rulesOn[k] = ModApi_SettingInt(slug(), kKeys[k], 1) != 0;
+        s_rulesGen = ModApi_SettingsGeneration();   /* (after: the first read reads the file) */
+        s_rulesWorld = (int32_t)World_Current();
+    }
+    return s_rulesOn[r];
 }
 
 /* ---- the career's copies ---- */

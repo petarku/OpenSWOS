@@ -1818,6 +1818,10 @@ void Career_AdvanceToNextSeason_UpdateCompetitions(void)
     Career_PrepareCopaLibertadoresQualificationState();   /* Inc3: build next season's CONMEBOL field */
     SaveSelectedTeams();
 
+    {   /* (GetPlayerPrice's kept sums start afresh with each season update: match_sim.c) */
+        extern void MatchSim_PriceMemoReset(void);
+        MatchSim_PriceMemoReset();
+    }
     _seasonUpdateInProgress = 1;
 
     if (_isNationalSelector) {

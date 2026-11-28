@@ -1984,6 +1984,32 @@ extern uint16_t CountNearnessFactor(uint16_t curBallQuadrant, uint16_t dstBallQu
  *
  * Returns: price value (d7 in asm) as int16_t
  */
+/* GetPlayerPrice's quadrant sum for a computer club's player, kept through one season update
+ * (MatchSim_PriceMemoReset, career_season.c): a World 2026-27 rollover simulates ~31,000 results
+ * and prices ~31,000 players, each 35 quadrants x 7 skills with a divide -- on the A1200 about a
+ * tenth of the rollover. Keyed on what the sum reads: the skills, the position, the tactics and
+ * the shirt slot (a human club's also reads its team-mates' places: never kept). Direct-mapped,
+ * 10 bytes an entry; a collision only means the sum is worked out again. */
+#define PRICE_MEMO_SIZE 4096u
+typedef struct {
+    uint32_t key;               /* the skills nibbles | position << 28 */
+    uint16_t slot;              /* tactics << 8 | shirt slot */
+    uint16_t sum;               /* _totalSkillsFactorSum */
+    uint16_t epoch;             /* s_priceMemoEpoch when written */
+} PriceMemo;
+static PriceMemo s_priceMemo[PRICE_MEMO_SIZE];
+static uint16_t s_priceMemoEpoch = 1;
+extern volatile uint16_t _seasonUpdateInProgress;
+
+void MatchSim_PriceMemoReset(void)
+{
+    if (++s_priceMemoEpoch == 0) {          /* (wrapped: every entry old again) */
+        for (uint32_t i = 0; i < PRICE_MEMO_SIZE; i++)
+            s_priceMemo[i].epoch = 0;
+        s_priceMemoEpoch = 1;
+    }
+}
+
 __attribute__((used, externally_visible))
 int16_t GetPlayerPrice(TeamFile *teamFile, PlayerFile *playerFile, uint16_t playerNumber)
 {
@@ -2051,6 +2077,20 @@ int16_t GetPlayerPrice(TeamFile *teamFile, PlayerFile *playerFile, uint16_t play
 
     /* Distance factor pointer starts at last row (row 34) */
     const uint8_t *distFactor = _quadrantDistanceFactor + 34 * 35;
+
+    /* A computer club's sum again, during the season update (MatchSim_PriceMemoReset): the same
+     * player in the same tactics' slot always sums the same, and the left-over globals are
+     * the same as the loop's (_plPositions above; _numPlayersAtQuadrant only on a human team). */
+    PriceMemo *memo = 0;
+    const uint32_t memoKey = d5 | ((uint32_t)position << 28);
+    const uint16_t memoSlot = (uint16_t)(((uint8_t)tacticsIdx << 8) | (uint8_t)playerNumber);
+    if (tf->teamControls == TEAM_COMPUTER && _seasonUpdateInProgress) {
+        memo = &s_priceMemo[(memoKey ^ (memoKey >> 13) ^ ((uint32_t)memoSlot * 0x9E37u)) & (PRICE_MEMO_SIZE - 1)];
+        if (memo->epoch == s_priceMemoEpoch && memo->key == memoKey && memo->slot == memoSlot) {
+            _totalSkillsFactorSum = memo->sum;
+            goto priced;
+        }
+    }
 
     _totalSkillsFactorSum = 0;
 
@@ -2125,7 +2165,14 @@ int16_t GetPlayerPrice(TeamFile *teamFile, PlayerFile *playerFile, uint16_t play
         _totalSkillsFactorSum += d7val;
         distFactor -= 35;
     }
+    if (memo) {
+        memo->epoch = s_priceMemoEpoch;
+        memo->key = memoKey;
+        memo->slot = memoSlot;
+        memo->sum = _totalSkillsFactorSum;
+    }
 
+priced:
     /* Compute final price index */
     int16_t result = (int16_t)_totalSkillsFactorSum;
     /* ext.l + divu.w #350 → unsigned division of signed-extended 32-bit value */

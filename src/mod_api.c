@@ -290,6 +290,14 @@ typedef struct {
 } Setting;
 static Setting s_settings[kMaxSettings];
 static int32_t s_settingCount, s_settingsRead;
+/* Goes up whenever a setting may have changed (read, or set): a caller that keeps a value read
+ * through ModApi_SettingInt reads it again when this moves (world_rules.c). */
+static uint32_t s_settingsGen = 1;
+
+uint32_t ModApi_SettingsGeneration(void)
+{
+    return s_settingsGen;
+}
 
 static void trim(char *t)
 {
@@ -338,6 +346,7 @@ static void read_settings(void)
 {
     char line[256], section[64] = "";
     s_settingsRead = 1;
+    s_settingsGen++;
 #ifdef SWOS_SDL_BUILD
     FILE *f = fopen(swos_ini_path(), "r");
     if (!f)
@@ -442,6 +451,7 @@ int32_t ModApi_SetSetting(const char *slug, const char *key, const char *value)
         snprintf(st->key, sizeof st->key, "%s", key);
     }
     snprintf(st->value, sizeof st->value, "%s", value);
+    s_settingsGen++;
 #ifndef SWOS_SDL_BUILD
     return write_settings();    /* (save/MODS.INI: the Amiga has no SWOS.ini) */
 #else
