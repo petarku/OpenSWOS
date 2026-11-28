@@ -942,6 +942,10 @@ petarku's PR #11 (HISTORIC TOURNAMENTS, by the5ar) as a canonical mod, `classics
   `tests/historic_wc2026.gdb` checks the real loader and a qualification case
   where groups J-L must advance. An assets-folder `classic/worldcup/WC2026.DIY`
   overrides the bundled mod file and must also be updated to use the correction.
+- National-team pickers display teams alphabetically, using a separate index
+  map for labels, control colours and selection. The tournament's stored team
+  order, fixed groups and fixtures stay intact. `tests/classic_team_picker.gdb`
+  checks all 48 control toggles and that the tournament state stays unchanged.
 - Checked through the real menus (key script + captures): the row, CLUB's list, a SWOS 2020 cup's
   teams, a toggle (COMPUTER -> PLAYER-COACH), PLAY starting the league; the PC game's 14-team
   CANADA ROGERS CUP in three columns.

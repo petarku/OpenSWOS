@@ -52,6 +52,7 @@ static struct {
     char    name[kListRows][kNameLen];
     char    title[kNameLen];
     char    teams[kTeamSlots][18];
+    uint8_t teamOrder[kTeamSlots];      /* picker position -> original tournament team */
     char    header[kNameLen];
 } s;
 
@@ -287,9 +288,9 @@ static int8_t s_wide;
 static int32_t team_of_entry(int32_t entry)
 {
     const int32_t slot = entry - Teams_first;
-    if (s_wide)
-        return slot;
-    return slot % kTeamRows * kTeamColumns + slot / kTeamRows;
+    const int32_t position = s_wide ? slot
+        : slot % kTeamRows * kTeamColumns + slot / kTeamRows;
+    return s.teamOrder[position];
 }
 
 static void lay_out_wide(int32_t teams)
@@ -338,9 +339,29 @@ static void name_team_entries(void)
 
 static void teamsInit(void)
 {
-    s_wide = ModApi_CompTeamCount() <= kWideTeams;
+    const int32_t n = ModApi_CompTeamCount();
+    for (int32_t i = 0; i < kTeamSlots; i++) {
+        s.teamOrder[i] = (uint8_t)i;
+        if (i < n)
+            snprintf(s.teams[i], sizeof s.teams[i], "%s", ModApi_CompTeamName(i));
+    }
+    /* Sort only the national-team picker. The saved teams, group assignments
+     * and fixtures keep their original indices; toggles use the same mapping
+     * as the labels and colours. Equal names retain their original order. */
+    if (s.kind == 0) {
+        for (int32_t i = 1; i < n && i < kTeamSlots; i++) {
+            const uint8_t team = s.teamOrder[i];
+            int32_t j = i;
+            while (j > 0 && strcmp(s.teams[s.teamOrder[j - 1]], s.teams[team]) > 0) {
+                s.teamOrder[j] = s.teamOrder[j - 1];
+                j--;
+            }
+            s.teamOrder[j] = team;
+        }
+    }
+    s_wide = n <= kWideTeams;
     if (s_wide)
-        lay_out_wide(ModApi_CompTeamCount());
+        lay_out_wide(n);
     name_team_entries();
 }
 
@@ -376,8 +397,6 @@ static int32_t load_competition(int32_t group, int32_t pick)
         ModApi_ShowError("THIS COMPETITION COULD NOT BE LOADED");
         return 0;
     }
-    for (int32_t i = 0; i < ModApi_CompTeamCount() && i < kTeamSlots; i++)
-        snprintf(s.teams[i], sizeof s.teams[i], "%s", ModApi_CompTeamName(i));
     return 1;
 }
 
