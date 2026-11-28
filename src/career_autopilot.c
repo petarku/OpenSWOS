@@ -888,6 +888,12 @@ void CareerAutopilot_Tick(void)
         return;
     _careerTeam.team.teamControls = 1;  /* the career club's matches are simulated */
     MenuSystem_LatchSeasonSkip();
+    if (menu->onInit == ContestMenuInit && s_hubs > 0 && getenv("SWOS_GOLDEN_STOP_ROLLOVER")) {
+        /* (profiling: from an end-of-season save, stop on the new season's screen -- the
+         * rollover alone) */
+        say("[golden] rollover done: season %u\n", (unsigned)_currentSeasonShowing);
+        exit(0);
+    }
     if (menu->onInit == ContestMenuInit) {
         extern void BTeam_TestRequests(void), SquadExtras_TestRequests(void);
         BTeam_TestRequests();           /* (test: SWOS_TEST_BTEAM's call-ups, at the first hub: bteam.c) */

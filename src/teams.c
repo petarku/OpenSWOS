@@ -360,6 +360,61 @@ int32_t Team_IsOutsideLeague(const TeamFile *t)
     return t->league == 4;
 }
 
+/* ----------------------------------------------------------------
+ * The last team file as it came off the disk (unpacked, before any of LoadTeamFile's
+ * processing), kept so a reload of the same file is a copy, not a read and an RNC unpack.
+ *
+ * A career's rollover asks for the same file again and again: a load with league numbers, then
+ * one without (_skipLeagueNumbers, GetTeamLeague and the world's TMD lists clear _teamsLoaded to
+ * force it), then with them again. World 2026-27, Partizan's 2026/27 -> 2027/28 (2026-11-28):
+ * 234 loads of 91 files, every one of the 143 repeats the file loaded just before -- 6.3 MB
+ * unpacked where 1.4 MB would do, and about a fifth of an 8 MB A1200's 4-minute rollover.
+ *
+ * The copy is the file's own bytes, so everything after it -- the PC's byteswap, the kit
+ * variants, the global numbers, the pool's identities, today's names, the league numbers --
+ * runs on it exactly as on a fresh read. Keyed on the file number AND the world (another
+ * world's TEAM.020 is another file). One block, the size of the largest file kept so far (171
+ * KB, World 2026-27's file 20); no memory, no copy: the file is read as it always was.
+ * Given back before a save is written (TeamFile_DropRawCopy), so saving keeps its room.
+ * ---------------------------------------------------------------- */
+static uint8_t *s_rawCopy;
+static uint32_t s_rawCap, s_rawSize;
+static int16_t  s_rawFile = -1, s_rawWorld = -1;
+#ifdef SWOS_TEAMFILE_COPY_CHECK
+/* (test build, -DSWOS_TEAMFILE_COPY_CHECK: read through a debugger) */
+volatile uint32_t gTeamFileCopyHits, gTeamFileCopyMismatches, gTeamFileCopyUnchecked;
+#endif
+
+void TeamFile_DropRawCopy(void)
+{
+    if (s_rawCopy)
+        swos_io_free(s_rawCopy);
+    s_rawCopy = 0;
+    s_rawCap = s_rawSize = 0;
+    s_rawFile = -1;
+}
+
+static int32_t rawCopyHas(uint8_t file)
+{
+    return s_rawCopy && s_rawFile == file && s_rawWorld == (int16_t)World_Current();
+}
+
+static void rawCopyKeep(uint8_t file, uint32_t size)
+{
+    s_rawFile = -1;
+    if (size > s_rawCap) {
+        TeamFile_DropRawCopy();
+        s_rawCopy = (uint8_t *)swos_io_alloc(size);
+        if (!s_rawCopy)
+            return;                     /* (short of memory: reads as before) */
+        s_rawCap = size;
+    }
+    memcpy(s_rawCopy, _teamFileBuffer, size);
+    s_rawSize = size;
+    s_rawFile = file;
+    s_rawWorld = (int16_t)World_Current();
+}
+
 __attribute__((used, externally_visible))
 int16_t LoadTeamFile(uint16_t extNumber)
 {
@@ -433,7 +488,29 @@ int16_t LoadTeamFile(uint16_t extNumber)
 
             StringCopy(_aDataTeamNnn, _teamFilenameBuffer);
 
-            result = LoadFileEx(_teamFilenameBuffer, _teamFileBuffer, &fileSize);
+            if (rawCopyHas(ext8)) {             /* (the file just read: its bytes again) */
+                memcpy(_teamFileBuffer, s_rawCopy, s_rawSize);
+                fileSize = s_rawSize;
+                result = 0;
+#ifdef SWOS_TEAMFILE_COPY_CHECK
+                /* (test build: each copy checked against a real read -- hits / mismatches) */
+                gTeamFileCopyHits++;
+                {
+                    uint8_t *fresh = (uint8_t *)swos_io_alloc(TEAM_FILE_BUFFER_SIZE);
+                    uint32_t freshSize = 0;
+                    if (!fresh || LoadFileEx(_teamFilenameBuffer, fresh, &freshSize) != 0)
+                        gTeamFileCopyUnchecked++;
+                    else if (freshSize != s_rawSize || memcmp(fresh, s_rawCopy, s_rawSize) != 0)
+                        gTeamFileCopyMismatches++;
+                    if (fresh)
+                        swos_io_free(fresh);
+                }
+#endif
+            } else {
+                result = LoadFileEx(_teamFilenameBuffer, _teamFileBuffer, &fileSize);
+                if (result == 0 && fileSize <= TEAM_FILE_BUFFER_SIZE)
+                    rawCopyKeep(ext8, fileSize);
+            }
             if (result != 0) {
                 /* Non-custom file load failure: panic and halt */
                 _panicReasonCode = 0x8008;

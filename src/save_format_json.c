@@ -43,6 +43,7 @@
 #include "world_cupd.h"        /* "world_cupd" in career saves */
 #include "world_supercup.h"    /* "world_supercup" in career saves */
 #include "cup_record.h"
+#include "teams.h"             /* TeamFile_DropRawCopy */
 #include "menu_system.h"      /* Menu (SaveJson_MenuFrame) */       /* "cup_record" in career saves */
 #include "comp_identity.h"     /* COMPID_copaLibertadores: an old save's Copa (128) */
 #include "translations.h"   /* tr() — localize competition name symbols */
@@ -7241,6 +7242,8 @@ int16_t SaveJson_WriteCareer(uint8_t *filename)
 {
     JsonOutBuf out = { NULL, 0, 0, 0 };
 
+    TeamFile_DropRawCopy();     /* (the last team file's kept bytes: the save's room first, teams.c) */
+
     /* A career / season JSON is megabyte-class (.SEA ~0.8 MB, .CAR ~1.2 MB): reserved at once,
      * so the Amiga never pays growing's old + new transient. */
     json_out_reserve(&out, 0x1C0000);
@@ -9745,6 +9748,8 @@ static int diy_stage_is_league(const DIYCompetitionEx *stage)
 static int16_t write_competition_buf(uint8_t *filename, const char *kind)
 {
     JsonOutBuf out = { NULL, 0, 0, 0 };
+
+    TeamFile_DropRawCopy();     /* (the last team file's kept bytes: the save's room first, teams.c) */
 
     /* Pool reset — see comment in SaveJson_WriteCareer. */
     string_pool_reset();

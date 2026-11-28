@@ -11,6 +11,9 @@
 
 /* ---- Team file loading functions ---- */
 int16_t LoadTeamFile(uint16_t extNumber);
+/* The last team file's bytes as read, kept so a reload of the same file is a copy: given back
+ * (a save is about to need the memory). LoadTeamFile keeps a new one when it next reads. */
+void TeamFile_DropRawCopy(void);
 /* The team-file buffer and which file it holds, put aside (NULL: no memory) and put back (and
  * freed): a look at another file that leaves a screen's teams as they were (Career_PeekTeam). */
 void *TeamFile_PutAside(void);
