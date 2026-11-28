@@ -149,6 +149,10 @@ extern char _aGroupE[];
 extern char _aGroupF[];
 extern char _aGroupG[];
 extern char _aGroupH[];
+extern char _aGroupI[];
+extern char _aGroupJ[];
+extern char _aGroupK[];
+extern char _aGroupL[];
 extern char _aHare[];
 extern char _aHasJoinedTheCl[];
 extern char _aImproveOnOurPe[];
@@ -734,7 +738,7 @@ struct __attribute__((packed)) {
 
 #undef PITCH_8
 
-void *_groupStringTable[8] = {
+void *_groupStringTable[12] = {
     _aGroupA,
     _aGroupB,
     _aGroupC,
@@ -743,6 +747,10 @@ void *_groupStringTable[8] = {
     _aGroupF,
     _aGroupG,
     _aGroupH,
+    _aGroupI,
+    _aGroupJ,
+    _aGroupK,
+    _aGroupL,
 };
 /* ---- DIY Cup string tables (SWOS2.s lines 70274..70433) ----
  * All 21 of these were previously emitted as 4-byte stubs holding

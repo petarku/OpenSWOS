@@ -4019,7 +4019,12 @@ void DIY_BuildSeededBracketAndUpdateScores(uint8_t *diy, uint8_t *slot,
                 uint16_t entryIdx = (uint16_t)((uint32_t)(uint16_t)offExt / 0x12);
                 int8_t grpVal = (int8_t)groupMap[entryIdx];
                 int16_t grpExt = (int16_t)grpVal;
-                int16_t bonus = (8 - grpExt) * 25;
+                /* Only the already-selected best runners-up receive this
+                 * seeding bonus. Keep it positive for groups I-L too: a
+                 * negative bonus can drop a qualifier below an eliminated
+                 * team (the 48-team World Cup has twelve groups). Preserve
+                 * the original seeding values for up to eight groups. */
+                int16_t bonus = ((numGroups > 8 ? numGroups : 8) - grpExt) * 25;
                 row->points += (uint16_t)bonus;
             }
 

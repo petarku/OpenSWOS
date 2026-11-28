@@ -934,6 +934,14 @@ petarku's PR #11 (HISTORIC TOURNAMENTS, by the5ar) as a canonical mod, `classics
 - **On the Amiga too** (§30): the same JSON .DIY, read by the save format's reader, so the PC
   game's binary .DIY reader never runs there. Loading one takes about 2 s (16 teams) to 5 s (48)
   on an A1200.
+- **2026 World Cup:** 48 teams in twelve groups of four, three group matchdays,
+  then 32 qualifiers (each group's top two and the eight best third-placed teams).
+  `scripts/fix_classic_wc2026.py` repairs the imported preset's six-by-eight
+  format and its saved stage snapshot without changing squads. The shared
+  bracket seeder keeps its qualification bonus positive beyond group H.
+  `tests/historic_wc2026.gdb` checks the real loader and a qualification case
+  where groups J-L must advance. An assets-folder `classic/worldcup/WC2026.DIY`
+  overrides the bundled mod file and must also be updated to use the correction.
 - Checked through the real menus (key script + captures): the row, CLUB's list, a SWOS 2020 cup's
   teams, a toggle (COMPUTER -> PLAYER-COACH), PLAY starting the league; the PC game's 14-team
   CANADA ROGERS CUP in three columns.
