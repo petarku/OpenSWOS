@@ -3,6 +3,7 @@
  * SWOS Amiga C/68000 Reversed by Ben Baker (https://github.com/benbaker76)
  * SWOS DOS Reversed by Zlatko Karakaš (https://github.com/zlatkok)
  */
+#include "challenge_cup.h"
 #include "kit_variants.h"
 #include "long_bench.h"
 #include "shirt_edit.h"
@@ -3399,6 +3400,8 @@ static uint16_t groupedLeagueRows(const LeagueGroups *lg, uint8_t *compEntry,
 extern const char *ModComps_RowLabel(void);     /* (src/mod_comps.c) */
 extern int32_t     ModComps_Choose(void);
 static uint8_t     k_modCompsMarker;
+extern char       _aSpecials[];
+static uint8_t     k_specialsMarker;
 #ifdef SWOS_SDL_BUILD
 static uint8_t     k_contiMarker[16];  /* VIEW WORLD's rows of a world's other confederations' cups
                                          * (conti_view.c): each cup's marker, caught as the mods' is */
@@ -3414,8 +3417,8 @@ static uint8_t     k_noticeMarker;
 static const char *const k_noPresets[2] = { "NO PRESET COMPETITIONS FOR", "THIS WORLD AT THE MOMENT" };
 #define MODS_ROW_COLOR 11   /* (BLUE_TO_PURPLE: the Mod's HISTORIC box, historic.py MENU_COLOR) */
 
-/* SelectTeamsReinit, after SetLeagueNames: the notice rows text on the menu's background, the
- * mods' row purple in a world that is not 96/97. */
+/* SelectTeamsReinit, after SetLeagueNames: notice rows use the menu background;
+ * historic tournaments use the same blue-to-purple colour in every world. */
 static void style_marker_rows(void)
 {
     for (uint16_t i = 0; i < _numLeaguesInCountry && i < 10; i++) {
@@ -3423,8 +3426,7 @@ static void style_marker_rows(void)
         if (_leaguesPtrTable[i] == (void *)&k_noticeMarker) {
             e->isDisabled = 1;
             e->bgColor = 0;
-        } else if (_leaguesPtrTable[i] == (void *)&k_modCompsMarker && World_Current() != WORLD_9697) {
-            /* (in a world only: 96/97 keeps the original look) */
+        } else if (_leaguesPtrTable[i] == (void *)&k_modCompsMarker) {
             e->bgColor = (uint16_t)((e->bgColor & 0xFFF0) | MODS_ROW_COLOR);
         }
     }
@@ -3571,6 +3573,13 @@ loc_E012:
     if ((uint8_t)d7 == 254 && _choosingPreset != 0 && ModComps_RowLabel() != NULL) {
         *teamNamesPtr++ = (void *)ModComps_RowLabel();
         *leaguesPtrOut++ = (void *)&k_modCompsMarker;
+        *leagueNumsOut++ = 0xFFFF;
+        d1++;
+    }
+    /* CHALLENGE CUP sits beside historic competitions in every world's preset list. */
+    if ((uint8_t)d7 == 254 && _choosingPreset != 0) {
+        *teamNamesPtr++ = (void *)_aSpecials;
+        *leaguesPtrOut++ = (void *)&k_specialsMarker;
         *leagueNumsOut++ = 0xFFFF;
         d1++;
     }
@@ -3887,6 +3896,12 @@ loc_E2D0:
         if (ModComps_Choose())
             goto exit_clear;
         goto loc_E012;
+    }
+
+    if (_selectedTeamIndex < 0 && _selectedLeagueIndex >= 0 &&
+        _leaguesPtrTable[_selectedLeagueIndex] == (void *)&k_specialsMarker) {
+        Specials_Request();
+        goto exit_clear;
     }
 
 #ifdef SWOS_SDL_BUILD

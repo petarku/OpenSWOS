@@ -810,6 +810,8 @@ void UpdatePlanePtrsAndBlitParams(void);
 void SwapBuffersAndCameraViewState(void);
 void SetCameraCoordinates(int16_t targetX, int16_t targetY);
 void DoubleBufferSwapSequence(void);
+/* Reset both camera slots before redrawing a full menu after a match. */
+void ResetMenuViewState(void);
 void BlitterCopyPanelToScreen2(void);
 void ProcessSpriteBlitQueue(void);
 void ProcessSpriteBlitQueueAsync(void);

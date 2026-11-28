@@ -3,6 +3,7 @@
  * SWOS Amiga C/68000 Reversed by Ben Baker (https://github.com/benbaker76)
  * SWOS DOS Reversed by Zlatko Karakaš (https://github.com/zlatkok)
  */
+#include "challenge_cup.h"
 #include "team_colors.h"
 #include "squad_extras.h"
 #include "long_bench.h"
@@ -4572,6 +4573,13 @@ void PresetCompetitionMenu(void)
     }
 
     SelectTeamsForPresetCompetition();
+    while (Specials_TakeRequest()) {
+        if (!Specials_Show()) {
+            CommonMenuExit();
+            return;
+        }
+        SelectTeamsForPresetCompetition();
+    }
     /* A mod's competition, loaded from the row above WORLD CUP (src/mod_comps.c): started as
      * a loaded one is (LoadOldCompetitionMenu). */
     {

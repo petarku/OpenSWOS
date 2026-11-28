@@ -1058,6 +1058,24 @@ void SetCameraCoordinates(int16_t targetX, int16_t targetY)
  * (updating copper plane pointers each time).
  * ================================================================ */
 __attribute__((used, externally_visible))
+void ResetMenuViewState(void)
+{
+    /* Imported with Challenge Cup: both buffer slots must forget the match camera
+     * before the caller redraws a full menu. */
+    _cameraX.raw = _cameraY.raw = 0;
+    _oldCameraX = _oldCameraY = 0;
+    _cameraXMod320 = _cameraYMod320 = 0;
+    _cameraXSaved0 = _cameraYSaved0 = 0;
+    _cameraXSaved1 = _cameraYSaved1 = 0;
+    _oldCameraXSaved0 = _oldCameraYSaved0 = 0;
+    _oldCameraXSaved1 = _oldCameraYSaved1 = 0;
+    _dstXByteOffsetSaved0 = _dstYStartLinesSaved0 = 0;
+    _dstXByteOffsetSaved1 = _dstYStartLinesSaved1 = 0;
+    _paletteIndex = 0;
+    _usePlaneOffsetFlag = _useAltBaseFlag = 0;
+}
+
+__attribute__((used, externally_visible))
 void DoubleBufferSwapSequence(void)
 {
     _paletteIndex = 0;

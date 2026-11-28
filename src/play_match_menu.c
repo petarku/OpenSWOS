@@ -22,6 +22,7 @@
 #include "endian_helpers.h"
 #include "menu_system.h"
 #include "game_types.h"
+#include "ghost_teams.h"
 #ifdef SWOS_SDL_BUILD
 #include "uniform.h"            /* the UNIFORM button (entry 68) */
 #include "custom_team.h"        /* (CUSTOM) where the country would be named */
@@ -693,6 +694,10 @@ void SetVariableButtons(void) {
             if (CustomTeam_IsCustom(tm))
                 cname = custom;
 #endif
+            if (GhostTeams_IsGhost(tm)) {
+                static uint8_t ghost[] = "GHOST TEAM";
+                cname = ghost;
+            }
             *nameOut++ = '(';
             nameOut = StringCopy(cname, nameOut);
             *nameOut++ = ')';

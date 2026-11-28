@@ -8,6 +8,7 @@
  * Chunk 41: 10 functions (7 exported + 2 static + 1 helper)
  */
 
+#include "challenge_cup.h"
 #include "raster_bars.h"     /* -DRASTER_BARS: the frame's phases as colour bands */
 #include "game_loop.h"
 #include "dos_sound.h"
@@ -1066,6 +1067,8 @@ end_of_match_flow:
 #endif
     /* A mod's match that asked for none (include/mod_api.h ModMatchSetup.replayMenu). */
     { extern int32_t ModMatch_SkipReplayMenu(void); if (ModMatch_SkipReplayMenu()) arcadeNoReplayMenu = 1; }
+    if (ChallengeCup_InMatch())
+        arcadeNoReplayMenu = 1;
     if (_isGameFriendly != 0 && _trainingGame == 0 && !arcadeNoReplayMenu) {
         ReplayExitMenuAfterFriendly();
         if (_replaySelected != 0) {

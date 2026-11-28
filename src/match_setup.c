@@ -3,6 +3,7 @@
  * SWOS Amiga C/68000 Reversed by Ben Baker (https://github.com/benbaker76)
  * SWOS DOS Reversed by Zlatko Karakaš (https://github.com/zlatkok)
  */
+#include "challenge_cup.h"
 #ifdef SWOS_SDL_BUILD
 #include "kit_palette.h"
 #endif
@@ -562,6 +563,9 @@ void FirstHalfJustEnded(void)
 __attribute__((used, externally_visible))
 void EndOfGame(void)
 {
+    extern TeamGame *_winningTeamPtr;   /* includes the shoot-out's winner */
+    ChallengeCup_FinalWhistle(_team1TotalGoals, _team2TotalGoals,
+        _winningTeamPtr == &_topTeamInGame ? 1 : _winningTeamPtr == &_bottomTeamInGame ? 2 : 0);
     setBreakState(ST_GAME_ENDED, ST_STOPPED, 150);
     ResetBothTeamsPlayerPassingKicking();
     clearCameraVelocity();

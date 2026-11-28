@@ -39,6 +39,11 @@ does merge changes nothing else for them.
 **Docs map:** `docs/INDEX.md` lists every doc in `docs/` (what it is, whether it is current,
 when to read it) and every path the project uses — repos, tools, servers, save folders.
 
+**Challenge Cup / team-data changes:** read [docs/CHALLENGE_CUP.md](../docs/CHALLENGE_CUP.md)
+before changing squads, prices, starting lineups, team IDs, world packages, rating logic or
+Challenge Cup menus/draws. Its maintenance procedure requires regenerating the affected
+world's club and national pools and rebuilding both targets after team-data/rating changes.
+
 ## Building
 
 Both targets build from a plain bash shell (WSL included) — the old

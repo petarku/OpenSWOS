@@ -3,6 +3,7 @@
  * SWOS Amiga C/68000 Reversed by Ben Baker (https://github.com/benbaker76)
  * SWOS DOS Reversed by Zlatko Karakaš (https://github.com/zlatkok)
  */
+#include "challenge_cup.h"
 #ifdef SWOS_SDL_BUILD
 #include <stdlib.h>
 #endif
@@ -1096,6 +1097,7 @@ void InitAndPlayGame(TeamFileEx *team1, TeamFileEx *team2) {
         NetplaySetup_TakeTieRules();
     }
 #endif
+    ChallengeCup_TakeMatchRules();
     { extern void ModMatch_TieRules(void); ModMatch_TieRules(); }   /* a mod's match's (mod_match.c) */
 
     /* d0=1, d1=minSubs, d2=maxSubs, d3=0, d7=-1, a1=team1, a2=team2 */
@@ -1234,6 +1236,8 @@ void InitializeInGameTeamsAndStartGame(int16_t randomizePitch, int16_t minSubs,
         _team1Computer = 0x00FF;
     if (team2->teamControls == TEAM_COMPUTER)
         _team2Computer = 0x00FF;
+
+    ChallengeCup_BeginMatch();
 
     /* Set secondary colors for both teams */
 #ifdef SWOS_SDL_BUILD

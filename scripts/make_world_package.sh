@@ -40,6 +40,11 @@ grep -q "\"$FP\"" "$DATA_C" ||
     { echo "make_world_package: WORLD.ini's data ($FP) is not ${DATA_C#$ROOT/}'s -- rerun world_import.py" >&2; exit 1; }
 
 mkdir -p "$ROOT/dist"
+# Challenge Cup's compact tables belong to the same data as the baked world.
+# Regenerate at package preparation, never by scanning on the Amiga.
+if [ "$TAG" = 2627 ]; then
+    python3 "$ROOT/scripts/challenge_groups.py" --world "$TAG" --teams "$SRC/teams"
+fi
 python3 -I - "$SRC" "$OUT.tmp" "OpenSWOS-World-$TAG" "$TAG" "$FP" "$NAME" <<'PY'
 import json, os, sys, zipfile
 src, out, top, tag, fp, name = sys.argv[1:]
