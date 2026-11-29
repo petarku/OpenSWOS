@@ -1596,8 +1596,34 @@ enum { Extras_header, Extras_news, Extras_tips, Extras_streams, Extras_editTeams
 
 static void set_text(int32_t ordinal, const char *text) { ModApi_MenuText(ordinal, text); }
 
+/* ACHIEVEMENTS (OpenSWOS's achievements mod, when it is on: its "achievements" service) in LATEST
+ * NEWS's place -- that row is hidden on both targets (no source for the news yet). It is the main
+ * menu that opens the list (choose), as for the editors: this screen nests nothing. */
+static void achievementsOpen(void) { ModApi_CallService("achievements", "open", "{}", NULL, 0); }
+static void achievementsPick(MenuEntry *e) { (void)e; choose(achievementsOpen); }
+
+static int32_t achievements_row(void)
+{
+    if (ModApi_CallService("achievements", "available", "{}", NULL, 0) != 0)
+        return 0;
+    MenuEntry *a = entry(Extras_news);
+    a->fg = (uintptr_t)"ACHIEVEMENTS";
+    a->onSelect = achievementsPick;
+    a->controlMask = entry(Extras_editTactics)->controlMask;
+    a->isDisabled = 0;
+    show(Extras_news, 1);
+    return 1;
+}
+
 #ifdef SWOS_SDL_BUILD
-static void extrasInit(void) { SetCurrentEntry(Extras_tips); }   /* (LATEST NEWS, the first, hidden) */
+static void extrasInit(void)
+{
+    if (achievements_row()) {   /* (the JSON's LATEST NEWS navigation: right EDIT CUSTOM TEAMS, down TIPS) */
+        entry(Extras_tips)->upEntry = Extras_news;
+        entry(Extras_editTeams)->leftEntry = Extras_news;
+    }
+    SetCurrentEntry(Extras_tips);   /* (LATEST NEWS, the first, was hidden) */
+}
 #else
 /* the Amiga: the two editors only -- the news, tips, streams and manual are online / a browser */
 static void extrasInit(void)
@@ -1607,19 +1633,29 @@ static void extrasInit(void)
     show(Extras_streams, 0);
     show(Extras_manual, 0);
     set_text(Extras_header, "EDIT");    /* (the main menu's button is EDIT here: main_refresh) */
-    {   /* the two left in the right-hand column: centred under the header, in the three rows'
-         * space (the left column's places: set, not moved, so a redraw keeps them) */
+    const int32_t ach = achievements_row();
+    {   /* the two editors (and ACHIEVEMENTS under them) in one column, centred under the header,
+         * in the three rows' space -- the left column's places, which are set, not moved, so a
+         * redraw keeps them; ACHIEVEMENTS is LATEST NEWS's entry, put in the third row */
         const MenuEntry *h = entry(Extras_header), *n = entry(Extras_news), *t = entry(Extras_tips);
-        const int32_t pitch = (int32_t)t->y - (int32_t)n->y;
-        for (int32_t k = 0; k < 2; k++) {
-            MenuEntry *e = entry(k ? Extras_editTactics : Extras_editTeams);
+        const int32_t pitch = (int32_t)t->y - (int32_t)n->y, top = (int32_t)n->y + (ach ? 0 : pitch / 2);
+        int32_t ys[3];
+        for (int32_t k = 0; k < 3; k++)
+            ys[k] = top + k * pitch;
+        for (int32_t k = 0; k < 2 + ach; k++) {
+            MenuEntry *e = entry(k == 0 ? Extras_editTeams : k == 1 ? Extras_editTactics : Extras_news);
+            if (k == 2)
+                e->dwWidth = entry(Extras_editTactics)->dwWidth;
             e->x = (uint16_t)(h->x + ((int32_t)h->dwWidth - (int32_t)e->dwWidth) / 2);
-            e->y = (uint16_t)(n->y + pitch / 2 + k * pitch);
+            e->y = (uint16_t)ys[k];
         }
     }
+    const int32_t last = ach ? Extras_news : Extras_editTactics;
     nav(Extras_editTeams, -1, -1, -1, Extras_editTactics);
-    nav(Extras_editTactics, -1, -1, Extras_editTeams, Extras_exit);
-    entry(Extras_exit)->upEntry = Extras_editTactics;
+    nav(Extras_editTactics, -1, -1, Extras_editTeams, ach ? Extras_news : Extras_exit);
+    if (ach)
+        nav(Extras_news, -1, -1, Extras_editTactics, Extras_exit);
+    entry(Extras_exit)->upEntry = (int8_t)last;
     SetCurrentEntry(Extras_editTeams);
 }
 #endif
@@ -1636,6 +1672,10 @@ static void extrasDraw(void)
         [Extras_manual] = "READ INSTRUCTION MANUAL",
     };
     const int32_t m = ModApi_MenuCurrentEntry();
+    if (m == Extras_news && entry(Extras_news)->onSelect == achievementsPick) {   /* (achievements_row) */
+        set_text(Extras_help, "WHAT YOU HAVE DONE IN A MATCH");
+        return;
+    }
     set_text(Extras_help, m >= Extras_news && m <= Extras_manual && kHelp[m] ? kHelp[m] : "BACK TO MAIN MENU");
 }
 

@@ -84,6 +84,16 @@ static int32_t  s_testHooks;            /* SWOS_MOD_MATCH_TEST=hooks: PR #3's H1
 static int32_t  s_testTraining;         /* SWOS_MOD_MATCH_TEST=training (ModMatch_SelfTest) */
 static const Sprite *s_headerBy;        /* the last header: who (ModMatch_Header), when */
 static uint32_t      s_headerAt;
+/* The last corner or free kick taken (ModApi_LastSetPiece): while the game is stopped, what the
+ * stoppage is and who takes it (game_timers.c sets _gameState and _lastTeamPlayedBeforeBreak, the
+ * taker, as it stops the game); when play resumes, that is the kick taken. A new stoppage of any
+ * kind forgets it. */
+static struct {
+    ModSetPiece taken;
+    uint8_t     waitKind;               /* the stoppage being waited out: MODSETPIECE_* */
+    int8_t      waitTeam;
+    uint8_t     wasPlaying;             /* the last frame was in play */
+} s_setPiece;
 
 int32_t ModMatch_Active(void) { return s_mm.active; }
 
@@ -662,6 +672,7 @@ static void preload_scorers(void);
 void ModMatch_KickOff(void)
 {
     s_headerBy = NULL;
+    memset(&s_setPiece, 0, sizeof s_setPiece);
     s_frames = 0;
     s_kickedOff = 0;
     s_firstTaker = 0;
@@ -1260,13 +1271,53 @@ int32_t ModMatch_Quiet(void) { return NetplayMatch_Resimulating(); }
 int32_t ModMatch_Quiet(void) { return 0; }      /* (no netplay on the Amiga: every frame is shown) */
 #endif
 
+/* ModMatch_Frame: the set piece taken, or forgotten (s_setPiece). Reads the match, never writes it. */
+static void set_piece_frame(void)
+{
+    extern uint16_t _gameState;
+    extern TeamGeneralInfo *_lastTeamPlayedBeforeBreak;
+    const int32_t playing = _gameStatePl == ST_GAME_IN_PROGRESS;
+    if (!playing) {
+        if (s_setPiece.wasPlaying)
+            s_setPiece.taken.kind = MODSETPIECE_NONE;       /* a new stoppage: the last one is over */
+        const uint16_t gs = _gameState;
+        s_setPiece.waitKind = (uint8_t)(gs == ST_CORNER_LEFT || gs == ST_CORNER_RIGHT ? MODSETPIECE_CORNER
+                                        : (gs >= ST_FREE_KICK_LEFT1 && gs <= ST_FREE_KICK_RIGHT3) || gs == ST_FOUL
+                                            ? MODSETPIECE_FREE_KICK : MODSETPIECE_NONE);
+        s_setPiece.waitTeam = (int8_t)(_lastTeamPlayedBeforeBreak ? _lastTeamPlayedBeforeBreak->teamNumber - 1 : -1);
+    } else if (!s_setPiece.wasPlaying) {                    /* back in play: the kick taken */
+        s_setPiece.taken.kind = s_setPiece.waitKind;
+        s_setPiece.taken.team = s_setPiece.waitTeam;
+        s_setPiece.taken.frame = s_frames;
+        s_setPiece.waitKind = MODSETPIECE_NONE;
+    }
+    s_setPiece.wasPlaying = (uint8_t)playing;
+}
+
+int32_t ModApi_LastSetPiece(ModSetPiece *out)
+{
+    if (!ModApi_InMatch() || s_setPiece.taken.kind == MODSETPIECE_NONE || s_setPiece.taken.team < 0)
+        return 0;
+    if (out)
+        *out = s_setPiece.taken;
+    return 1;
+}
+
+int32_t ModApi_TrainingMatch(void)
+{
+    extern uint16_t _trainingGame;
+    return ModApi_InMatch() && _trainingGame != 0;
+}
+
 /* Each frame of a match, after the clock. */
 void ModMatch_Frame(void)
 {
     if (!s_kickedOff && _gameStatePl == ST_GAME_IN_PROGRESS)
         s_kickedOff = 1;
-    if (s_kickedOff && !ModMatch_Quiet())
+    if (s_kickedOff && !ModMatch_Quiet()) {
         s_frames++;
+        set_piece_frame();
+    }
     if (s_mm.active && s_mm.setup.clockStopped) {   /* (G7: the clock back to its start each frame) */
         int16_t m = s_mm.setup.minute < 0 ? 0 : s_mm.setup.minute > 89 ? 89 : s_mm.setup.minute;
         if (m == 45) m = 46;
@@ -1423,6 +1474,10 @@ void ModMatch_Ended(void)
     if (s_endTold)
         return;
     s_endTold = 1;
+    /* a fire press still held (ModApi_PressFire) ends with its match: its frames count down only in
+     * play, so it would hold fire into the next mod match, whose wait for fire to be let go
+     * (InitGameSaveTeams) never ended */
+    s_fireFrames[0] = s_fireFrames[1] = 0;
     memset(&r, 0, sizeof r);
     r.goals[0] = (int16_t)_team1TotalGoals;
     r.goals[1] = (int16_t)_team2TotalGoals;

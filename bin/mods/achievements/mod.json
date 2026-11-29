@@ -1,0 +1,14 @@
+{
+ "uuid": "5a2ccc52-6c27-56b2-919b-02b80d6f970c",
+ "id": "achievements",
+ "name": "Achievements",
+ "version": "1.0",
+ "author": "OpenSWOS",
+ "about": "Score a header, a hat-trick, from a corner or a free kick, get booked ... EDIT -> ACHIEVEMENTS lists them.",
+ "targets": [
+  "sdl",
+  "amiga"
+ ],
+ "changes": "modes",
+ "default": true
+}

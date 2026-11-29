@@ -1455,5 +1455,15 @@ post_match:
     PrepareMenuForFadeIn();
     WorldRules_CpuLineupsEnd(0);
     LongBench_MatchEnd();               /* (the state between matches is the game's) */
+    {   /* back in the menus: a mod's box after the match (the achievements' unlocks) -- not the
+         * arcade cabinet's, which goes straight back to its attract loop */
+        int32_t cabinet = 0;
+#ifdef SWOS_SDL_BUILD
+        extern int _gArcadeMode;
+        cabinet = _gArcadeMode;
+#endif
+        if (!cabinet)
+            ModHooks_MatchLeft();
+    }
     /* gameCanceled is tested by caller via return/tst.w */
 }

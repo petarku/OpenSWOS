@@ -84,6 +84,7 @@ int32_t ModHooks_MenuBackdrop(const uint8_t **rgba, int32_t *w, int32_t *h);
 void    ModHooks_MenuDrawBegin(void);
 void    ModHooks_MenuFill(int32_t colour, int32_t x, int32_t y, int32_t w, int32_t h);        /* 1: a mod keeps this player's GO (lobbyKeepsReady) */
 void ModHooks_MatchEnded(const struct ModMatchResult *result);
+void ModHooks_MatchLeft(void);      /* back in the menus after a match (game_init.c) */
 
 /* The career's (docs/MODS.md §27), each named for its ModDef hook: CareerNew (src/career_init.c
  * InitCareer), CareerSeasonEnd and CareerBeforeContinue (ContinueCareerNextSeason, ContinueCareer),
