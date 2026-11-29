@@ -10,13 +10,20 @@
 #include "swos_types.h"
 
 #define CHALLENGE_CUP_ROUNDS 6
+#define GAME_TYPE_CHALLENGE_CUP 5
+#define CHALLENGE_CUP_EXTENSION 0x2E434843u /* .CHC */
+
+/* Standard competition menu dispatch (CONTINUE / SAVE / LOAD). */
+void ChallengeCup_Continue(void);
+int16_t ChallengeCup_Save(uint8_t *filename);
+int16_t ChallengeCup_Load(uint8_t *filename);
 
 /* The historic internal Specials_* names are kept for the packed menu registry.
  * The user-facing name is CHALLENGE CUP in every world. */
 void    Specials_Request(void);
 int32_t Specials_TakeRequest(void);
 /* The SPECIALS screen and whatever is picked on it, until its EXIT (1: back to the world
- * list) or the game quitting (0). */
+ * list) or returning to main with a run / quitting (0). */
 int32_t Specials_Show(void);
 
 /* The match hooks. TakeMatchRules: InitAndPlayGame, after it has cleared the tie rules --

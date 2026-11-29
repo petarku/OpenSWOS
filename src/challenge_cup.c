@@ -7,6 +7,7 @@
 #endif
 
 #include "challenge_cup.h"
+#include "challenge_cup_save.h"
 #include "challenge_groups.h"
 #include "world.h"
 #include "display.h"
@@ -26,6 +27,8 @@ extern uint8_t  _teamFileBuffer[];
 extern uint8_t  _gameName[], _gameRound[];
 extern TeamFileEx _selectedTeams[];
 extern uint16_t _numSelectedTeams;
+extern uint16_t _gameType, _contestStarted;
+extern uint8_t _saveFileTitle[];
 extern uint16_t _teamsLoaded;
 extern uint16_t _pitchType, _pitchTypeOrSeason, _friendlyPitchType, _friendlySeason;
 extern uint16_t _minSubstitutes, _maxSubstitutes;
@@ -71,20 +74,7 @@ static const char *const k_roundNames[kSlots] = {
 
 /* ---- the run ---- */
 
-enum { RESULT_NONE, RESULT_WON, RESULT_LOST, RESULT_LEFT };
-
-static struct {
-    int32_t    cup;                 /* clubs or nations */
-    int32_t    bonus;               /* this run has a bonus match */
-    int32_t    bonusBuilt;          /* ... and its team is built (once the final is won) */
-    TeamFileEx underdog;
-    TeamFileEx opponent[kSlots];
-    int32_t    round;               /* the round to play next; >= CHALLENGE_CUP_ROUNDS: cup won */
-    int32_t    out;                 /* knocked out (in `round`) */
-    int8_t     result[kSlots];
-    int8_t     skipped[kSlots];     /* won by SKIP ROUND (tester builds) */
-    uint16_t   goals[kSlots][2];    /* the underdog first */
-} s_run;
+static ChallengeCupRun s_run;
 
 /* The match: armed by play_round around its InitAndPlayGame, latched at kick-off. */
 static int32_t  s_armed;            /* the next match is a challenge cup round */
@@ -209,9 +199,14 @@ static int32_t new_run(int32_t which)
         ShowErrorMenu((uint8_t *)"NO CHALLENGE GROUPS FOR THIS WORLD");
         return 0;
     }
-    memset(&s_run, 0, sizeof s_run);
-    s_run.cup = which;
-    s_run.underdog = s_selected;
+    ChallengeCupRun *run = swos_io_alloc(sizeof *run);
+    if (!run) {
+        ShowErrorMenu((uint8_t *)"NOT ENOUGH MEMORY FOR CHALLENGE CUP");
+        return 0;
+    }
+    memset(run, 0, sizeof *run);
+    run->cup = which;
+    run->underdog = s_selected;
     used[0] = team_id(&s_selected);
     seed_draw();
     _teamsLoaded = 0;
@@ -220,8 +215,9 @@ static int32_t new_run(int32_t which)
         if (!ChallengeGroups_Pick(groups, which, k_roundLow[which][round],
                 k_roundHigh[which][round], minGroup, used, round + 1, draw_random(),
                 &used[round + 1], &group) ||
-            !load_team(used[round + 1], group, &s_run.opponent[round])) {
+            !load_team(used[round + 1], group, &run->opponent[round])) {
             _teamsLoaded = 0;
+            swos_io_free(run);
             ShowErrorMenu((uint8_t *)"CHALLENGE GROUPS NEED UPDATING");
             return 0;
         }
@@ -229,8 +225,39 @@ static int32_t new_run(int32_t which)
     }
     _teamsLoaded = 0;
     /* The imported bonus references 96/97 players; other worlds have no such team. */
-    s_run.bonus = which == CUP_CLUB && World_Current() == WORLD_9697;
+    run->bonus = which == CUP_CLUB && World_Current() == WORLD_9697;
+    s_run = *run;
+    swos_io_free(run);
+    InitCareerVariables(GAME_TYPE_CHALLENGE_CUP);
+    StringCopy((uint8_t *)"SAVE CHALLENGE CUP", _saveFileTitle);
     return 1;
+}
+
+int16_t ChallengeCup_Save(uint8_t *filename)
+{
+    if (ChallengeSave_Write(filename, &s_run)) {
+        ShowErrorMenu((uint8_t *)"COULD NOT SAVE CHALLENGE CUP");
+        return 1;
+    }
+    return 0;
+}
+
+int16_t ChallengeCup_Load(uint8_t *filename)
+{
+    int32_t result = ChallengeSave_Read(filename, &s_run);
+    if (result) {
+        ShowErrorMenu((uint8_t *)(result == 2 ? "SAVE IS FROM ANOTHER WORLD"
+                                             : "INVALID CHALLENGE CUP SAVE"));
+        return 1;
+    }
+    InitCareerVariables(GAME_TYPE_CHALLENGE_CUP);
+    StringCopy((uint8_t *)"SAVE CHALLENGE CUP", _saveFileTitle);
+    s_selected = s_run.underdog;
+    _contestStarted = 1;
+    s_selectedValid = 1;
+    s_kind = s_run.cup;
+    s_armed = s_match = 0;
+    return 0;
 }
 
 /* ---- a round ---- */
@@ -276,6 +303,7 @@ static void skip_round(void)
 #endif
     if (++s_run.round == BONUS)
         reveal_bonus();
+    _contestStarted = 0;
 }
 #endif
 
@@ -284,6 +312,9 @@ static void skip_round(void)
 static void play_round(void)
 {
     int32_t round = s_run.round;
+    /* Challenge Cup is a competition in the menus; each tie still uses the
+     * friendly match path, including its pre-match and post-match screens. */
+    _gameType = 0;
 
     _pitchTypeOrSeason = 0;
     _friendlyPitchType = _pitchType != kSeasonal ? _pitchType : kRandomPitch;
@@ -301,9 +332,11 @@ static void play_round(void)
     s_match = 0;
     s_winner = -1;
     PlayFriendly();
+    _gameType = GAME_TYPE_CHALLENGE_CUP;
     s_armed = 0;
 
     if (s_match) {                  /* kicked off: the round is played */
+        _contestStarted = 0;
         s_run.goals[round][0] = s_goals[0];
         s_run.goals[round][1] = s_goals[1];
         if (s_winner == 1) {
@@ -617,10 +650,8 @@ int32_t Specials_TakeRequest(void)
     return r;
 }
 
-int32_t Specials_Show(void)
+static int32_t show_screens(void)
 {
-    s_screen = SCREEN_SPECIALS;
-    s_selectedValid = 0;
     while (!_quitToDos) {
         s_action = ACT_NONE;
         ShowMenu(_specialsMenu);
@@ -660,15 +691,32 @@ int32_t Specials_Show(void)
         } else if (s_action == ACT_PLAY) {
             play_round();
         } else if (s_action == ACT_NEW) {
-            if (!new_run(s_run.cup))
-                s_screen = SCREEN_SPECIALS;
+            new_run(s_run.cup);
 #ifdef SWOS_TEST_RULES
         } else if (s_action == ACT_SKIP) {
             skip_round();
 #endif
         } else {
-            s_screen = SCREEN_SPECIALS; /* EXIT: the run is given up */
+            /* Exit directly to main, retaining the run for CONTINUE / SAVE
+             * just like the other competitions. */
+            return 0;
         }
     }
     return 0;
+}
+
+int32_t Specials_Show(void)
+{
+    s_screen = SCREEN_SPECIALS;
+    s_selectedValid = 0;
+    return show_screens();
+}
+
+void ChallengeCup_Continue(void)
+{
+    s_screen = SCREEN_CUP;
+    s_selected = s_run.underdog;
+    s_selectedValid = 1;
+    s_kind = s_run.cup;
+    show_screens();
 }

@@ -3372,6 +3372,9 @@ void CommonMenuExit(void)
     } else if (_gameType == GAME_TYPE_SEASON) {
         nameStr = _aSeason_1;
         fmtStr = _aContinueA;
+    } else if (_gameType == GAME_TYPE_CHALLENGE_CUP) {
+        nameStr = (uint8_t *)"CHALLENGE CUP";
+        fmtStr = _aContinueA;
     } else if (_gameType == GAME_TYPE_CAREER) {
         nameStr = _aCareer_1;
         fmtStr = _aContinueA;
@@ -4695,6 +4698,11 @@ void CareerMenu(void)
 __attribute__((used, externally_visible))
 void StartContest(void)
 {
+    if (_gameType == GAME_TYPE_CHALLENGE_CUP) {
+        ChallengeCup_Continue();
+        CommonMenuExit();
+        return;
+    }
     _contestStarted = 0;
     uint16_t gt = _gameType;
 #ifdef SWOS_DEBUG_AUTOSKIP
@@ -4896,7 +4904,9 @@ static void save_contest_file(void)
         uint32_t ext;
         int16_t result;
 
-        if (gt == GAME_TYPE_DIY_COMPETITION) {
+        if (gt == GAME_TYPE_CHALLENGE_CUP) {
+            ext = CHALLENGE_CUP_EXTENSION;
+        } else if (gt == GAME_TYPE_DIY_COMPETITION) {
             ext = 0x2E444959; /* '.DIY' */
         } else if (gt == GAME_TYPE_PRESET_COMPETITION) {
             ext = 0x2E505245; /* '.PRE' */
@@ -4938,7 +4948,9 @@ static void save_contest_file(void)
                 DIY_CopyDiyFileBufferCopyToCompetitionFileBuffer();
         }
 
-        if (gt == GAME_TYPE_DIY_COMPETITION) {
+        if (gt == GAME_TYPE_CHALLENGE_CUP) {
+            result = ChallengeCup_Save(_selectedFilename);
+        } else if (gt == GAME_TYPE_DIY_COMPETITION) {
             result = SaveDIYFile(_selectedFilename);
         } else if (gt == GAME_TYPE_PRESET_COMPETITION) {
             result = SavePresetCompetitionFile(_selectedFilename);
@@ -4978,7 +4990,9 @@ void LoadOldCompetitionMenu(void)
 
     {
         int16_t result;
-        if (_extension == 0x2E444959) {          /* '.DIY' */
+        if (_extension == CHALLENGE_CUP_EXTENSION) {
+            result = ChallengeCup_Load(_selectedFilename);
+        } else if (_extension == 0x2E444959) {          /* '.DIY' */
             result = LoadDIYFile(_selectedFilename);
         } else if (_extension == 0x2E505245) {   /* '.PRE' */
             result = LoadPresetFile(_selectedFilename);

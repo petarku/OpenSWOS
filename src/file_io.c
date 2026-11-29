@@ -5,6 +5,7 @@
  */
 #include "swos_types.h"
 #include "save_filename.h"
+#include "challenge_cup.h"
 #include "text_render.h"     /* GetTextWidth: a long name shortened */   /* the save folder's listing: SAVE_LIST_* */
 #include "game_types.h"   /* CompetitionSlotBuffer (Phase B raw-save size) */
 #include "file_io.h"
@@ -1041,7 +1042,8 @@ int16_t SelectFileToSaveDialog(uint32_t filterExt, uint8_t *defaultFilename,
                   (uint32_t)scan[3];
 
             /* Check against known extensions */
-            if (ext == 0x2E444959u || /* .DIY */
+            if (ext == CHALLENGE_CUP_EXTENSION ||
+                ext == 0x2E444959u || /* .DIY */
                 ext == 0x2E505245u || /* .PRE */
                 ext == 0x2E534541u || /* .SEA */
                 ext == 0x2E434152u || /* .CAR */
@@ -1147,7 +1149,8 @@ int16_t GetFilenameAndExtension(uint32_t preferredExt, uint8_t *defaultFilename,
              * Automatically saved replays ([replays] auto_save) make that likely. */
             if (_totalNumberOfFiles >= 45)
                 break;
-            if ((ext == 0x2E444959u || /* .DIY */
+            if ((ext == CHALLENGE_CUP_EXTENSION ||
+                 ext == 0x2E444959u || /* .DIY */
                  ext == 0x2E505245u || /* .PRE */
                  ext == 0x2E534541u || /* .SEA */
                  ext == 0x2E434152u || /* .CAR */
@@ -1306,7 +1309,9 @@ void SelFilesDrawItemDescription(MenuEntry *entry) {
     MenuEntry *descEntry = &_menuEntries[46];
 
     const uint8_t *descStr;
-    if (ext == 0x2E444959)       /* '.DIY' */
+    if (ext == CHALLENGE_CUP_EXTENSION)
+        descStr = (const uint8_t *)"CHALL.";
+    else if (ext == 0x2E444959)       /* '.DIY' */
         descStr = (const uint8_t *)"DIY";
     else if (ext == 0x2E505245)  /* '.PRE' */
         descStr = (const uint8_t *)"PRESET";

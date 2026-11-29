@@ -20,8 +20,19 @@ another team. Empty rating groups are disabled.
 Six opponents are drawn up front. Clubs face clubs; nations face nations. The
 player's team and duplicate opponents are excluded. A draw goes to extra time and
 penalties; a defeat or leaving a match ends the run. Backing out before kick-off
-does not play the round. NEW DRAW retains your team. Runs are not saved and player
-condition resets between rounds. Opponents can repeat between separate cups.
+does not play the round. NEW DRAW retains your team. Player condition resets between
+rounds. Opponents can repeat between separate cups.
+
+Runs use the normal main-menu CONTINUE, SAVE and LOAD OLD COMPETITION flow, like
+careers and other competitions. EXIT on the ladder returns directly to main,
+without a prompt, and retains the run for CONTINUE or SAVE. SAVE uses the usual
+filename and overwrite dialogs. A completed or lost cup can also be saved.
+
+Challenge Cup files use `.CHC`. They preserve the chosen squad, all six drawn
+opponents, results/scores, skipped rounds and bonus progress, including a revealed
+BEST XI. Loading never redraws opponents or refreshes squads from the database.
+The current world must match the save's world. Files are portable between our
+Amiga and SDL targets; invalid, truncated or unsupported files are refused.
 
 Guest clubs may have a blank country on the pre-match screen: their team file
 groups clubs by confederation, and the installed dataset may not supply each
@@ -164,6 +175,8 @@ reported reaching Rahimo as the first Challenge Cup opponent.
 | Files | Responsibility |
 |---|---|
 | `src/challenge_cup.c`, `include/challenge_cup.h` | Four-button chooser, rating selector, confirmation, six-round run and match hooks. Internal `Specials_*` names remain for packed-menu compatibility; the displayed name is CHALLENGE CUP. |
+| `src/challenge_cup_save.c`, `include/challenge_cup_save.h` | Versioned `.CHC` snapshots: fixed-width header/results, canonical big-endian TEAM records and checksum. Validate into scratch storage before replacing a run. |
+| `src/menus.c`, `src/file_io.c`, `src/resload.c` | Competition type 5; normal continue/save/load dispatch, file lists and save-directory routing on both targets. Matches temporarily use game type 0 to retain friendly match behaviour. |
 | `src/challenge_groups.c`, `include/challenge_groups.h` | Select the active world's prepared groups, exclude used IDs, choose randomly, apply fallback rules. |
 | `scripts/challenge_groups.py`, `src/generated/challenge_groups_*.inc` | Offline generation and compact per-world tables. IDs encode team file and ordinal. National files are 80–85; club files can also be above 85. |
 | `src/team_stars.c`, `scripts/team_stars.py` | Runtime and preparation-time implementations of the same player-value and team-rating rules. |
@@ -185,6 +198,9 @@ From the repository root, use Python and a native/Cygwin C compiler:
 
 ```sh
 python3 tests/test_challenge_groups.py
+gcc -DSWOS_WORLDS=1 -include include/swos_platform.h -Iinclude \
+  tests/challenge_cup_save_test.c src/challenge_cup_save.c -o /tmp/challenge_save_test
+/tmp/challenge_save_test
 gcc -DSWOS_WORLDS=1 -include include/swos_platform.h -Iinclude \
   tests/challenge_groups_test.c src/challenge_groups.c src/team_stars.c \
   -o /tmp/challenge_groups_test

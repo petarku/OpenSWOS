@@ -18,6 +18,7 @@
  */
 
 #include "match_sim.h"
+#include "challenge_cup.h"
 #include "test_rules.h"
 #ifdef SWOS_SDL_BUILD
 #include <stdio.h>          /* MatchSim_LogSkillRoll */
@@ -1348,6 +1349,8 @@ int16_t CheckContinueAbortPrompt(uint8_t *header)
         changingText = _aPresetCompetitionPrompt;
     } else if (_gameType == 3) { /* GAME_TYPE_SEASON */
         changingText = _aSeasonPrompt;
+    } else if (_gameType == GAME_TYPE_CHALLENGE_CUP) {
+        changingText = (uint8_t *)"\002  YOU ARE ABOUT TO LOSE CURRENT  \0         CHALLENGE CUP           ";
     } else {
         changingText = _aCareerPrompt;
     }
