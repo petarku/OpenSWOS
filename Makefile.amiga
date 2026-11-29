@@ -153,10 +153,12 @@ BAKED_MENU_JSON := bin/data_json/menus/openswos/modEntriesMenu.json \
     $(foreach m,$(BAKED_MENU_MODS),$(wildcard $(m)/data_json/menus/*/*.json))
 # SWOS United's challenges2020 draws SWOS 2020's own screens, which live with the other imported
 # SWOS 2020 menus (data_json/menus/swos2020/), not in the mod: the three the Amiga shows.
-# menus2020's main menu replaces the game's (src/mod_menus2020.c amiga_install): it is the mod's,
-# but at data_json/menus/ itself, where the wildcard above does not look.
+# menus2020's main menu replaces the game's (src/mod_menus2020.c amiga_install). The Amiga keeps its
+# own copy, the layout from before SWOS United's 150x20 buttons with icon wells (2026-11-29: their
+# icons overlapped the text there); kept until SWOS United lays the main menu out for the Amiga.
+# It is under amiga/, where neither the wildcard above nor the PC's loader looks.
 ifneq ($(filter bin/mods/menus2020,$(BAKED_MENU_MODS)),)
-BAKED_MENU_JSON += bin/mods/menus2020/data_json/menus/swosMainMenu.json
+BAKED_MENU_JSON += bin/mods/menus2020/amiga/data_json/menus/swosMainMenu.json
 endif
 ifneq ($(filter bin/mods/challenges2020,$(BAKED_MENU_MODS)),)
 BAKED_MENU_JSON += $(addprefix bin/data_json/menus/swos2020/,selectCategoryMenu.json scenarioModeMainMenu.json \
