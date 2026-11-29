@@ -85,6 +85,34 @@ extern uint8_t _aSoundHeroIns[];
  * staging a 4 KB file there would overrun it — hero.sng gets its own buffer. */
 static uint8_t heroSongBuffer[4 * 1024];
 
+#ifndef SWOS_SDL_BUILD
+/* OPTIONS' TITLE MUSIC (menus.c AmigaOptions_TitleMusic): Sensible Soccer's ProTracker module in
+ * HERO's place (title_mod.c), loaded whole into the buffer HERO's samples use -- CHIP RAM, and gone
+ * to the sprites after the intro as they are. Its file not there, too big or not a module: HERO. */
+#include "title_mod.h"
+static int32_t s_titleMod;              /* the module is in titleTuneSamples, not HERO */
+static uint32_t s_titleModSize;
+static int32_t loaderIntroLoadTitleMod(void)
+{
+    extern int32_t AmigaOptions_TitleMusic(void);
+    extern uint32_t RobNorthenLoader_C(uint32_t cmd, uint32_t arg1, uint8_t *name, uint8_t *buf);
+    const char *file = TitleMod_File(AmigaOptions_TitleMusic());
+    uint32_t size;
+    if (!file)
+        return 0;
+    size = RobNorthenLoader_C(5u /* size */, 0, (uint8_t *)file, (uint8_t *)0);
+    if (size == 0 || size > sizeof g_introChipRam.titleTuneSamples)
+        return 0;
+    if (RobNorthenLoader_C(0u /* load */, 0, (uint8_t *)file, g_introChipRam.titleTuneSamples) != 0)
+        return 0;
+    if (!TitleMod_Start(g_introChipRam.titleTuneSamples, size))     /* (a check: started at the logo) */
+        return 0;
+    TitleMod_Stop();
+    s_titleModSize = size;
+    return 1;
+}
+#endif
+
 /* ---- External asm functions (C-callable bridges in swos2_unit.s) ---- */
 /* Player1StatusProc declared in input.h */
 extern int16_t LoadFileEx(uint8_t *filename, uint8_t *dest, uint32_t *outFileSize);
@@ -212,6 +240,16 @@ static void loaderIntroEnsureMenuMusicPlaying(void)
     }
     AudioSetChannelVolume(0xFFFF, 0x40);
 #else
+    if (s_titleMod) {                   /* (TITLE MUSIC: Sensible Soccer's module, title_mod.c) */
+        if (_audioBankLoaded == 0) {
+            StopAllAudioChannels();
+            (void)TitleMod_Start(g_introChipRam.titleTuneSamples, s_titleModSize);
+            _audioBankLoaded = 1;
+        }
+        AudioSetChannelVolume(0xFFFF, 0x40);
+        _audioActive = 1;
+        return;
+    }
     if (_audioBankLoaded == 0)
     {
         StopAllAudioChannels();
@@ -258,6 +296,7 @@ static void loaderIntroStopMusicAndResetAudio(void)
     }
 #else
     AudioBeepAllShort();
+    TitleMod_Stop();
 #endif
     StopAllAudioChannels();
     _audioActive = 0;
@@ -276,6 +315,10 @@ static void loaderIntroLoadHeroAudioBank(void)
 #ifdef SWOS_SDL_BUILD
     /* No Amiga music installed (main.c): nothing to stage. */
     { extern int _gNoAmigaSound; if (_gNoAmigaSound) { _audioBankLoaded = 0; return; } }
+#else
+    _audioBankLoaded = 0;
+    if ((s_titleMod = loaderIntroLoadTitleMod()) != 0)
+        return;
 #endif
 retry:
     _audioBankLoaded = 0;

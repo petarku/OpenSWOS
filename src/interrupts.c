@@ -8,6 +8,7 @@
 #include "game_types.h"
 #include "display.h"
 #include "deterministic.h"
+#include "title_mod.h"
 
 /* ---- Hardware register addresses (interrupt-specific, not in display.h) ---- */
 #define INTREQR_OFF     0x1E    /* Interrupt Request read (offset from CUSTOM) */
@@ -233,6 +234,13 @@ void _Int3TimerHandler(void)
     _audioDbgFlagA = 0;
     if (_audioActive != 0)
     {
+#ifndef SWOS_SDL_BUILD
+        /* (OPTIONS' TITLE MUSIC: Sensible Soccer's ProTracker module in HERO's place, the intro
+         *  only -- loader_intro.c, title_mod.c) */
+        if (TitleMod_Playing())
+            TitleMod_Tick();
+        else
+#endif
         _audioDbgFlagA = AudioIRQUpdateChannels();
     }
 

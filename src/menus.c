@@ -2336,6 +2336,19 @@ void OptionsMenuBeforeDraw(void)
         _menuEntries[22].leftEntry = _menuEntries[22].rightEntry = -1;
         _menuEntries[26].leftEntry = _menuEntries[26].rightEntry = -1;
     }
+    /* ... and SETUP's (27/28), below them, TITLE MUSIC: HERO, or Sensible Soccer's title music
+     * (title_mod.h) -- the intro's, so from the next start */
+    {
+        extern void ChangeTitleMusic(MenuEntry *entry);
+        extern const char *AmigaOptions_TitleMusicName(void);
+        _menuEntries[27].isInvisible = _menuEntries[28].isInvisible = 0;
+        _menuEntries[27].fg = (uintptr_t)"TITLE MUSIC";
+        _menuEntries[28].fg = (uintptr_t)AmigaOptions_TitleMusicName();
+        _menuEntries[28].onSelect = ChangeTitleMusic;
+        _menuEntries[27].y = _menuEntries[28].y = (uint16_t)(_menuEntries[31].y + 36);
+        _menuEntries[28].leftEntry = _menuEntries[28].rightEntry = -1;
+        _menuEntries[19].y = (uint16_t)(_menuEntries[28].y + 18);     /* EXIT clear of it */
+    }
 #ifdef AGA
     _menuEntries[14].downEntry = 18;
     _menuEntries[18].downEntry = 30;
@@ -2352,8 +2365,10 @@ void OptionsMenuBeforeDraw(void)
     _menuEntries[22].upEntry = 32;
     _menuEntries[22].downEntry = 26;
     _menuEntries[26].upEntry = 22;
-    _menuEntries[26].downEntry = 19;
-    _menuEntries[19].upEntry = 26;
+    _menuEntries[26].downEntry = 28;
+    _menuEntries[28].upEntry = 26;
+    _menuEntries[28].downEntry = 19;
+    _menuEntries[19].upEntry = 28;
 #endif
 }
 
@@ -2450,19 +2465,22 @@ void ChangeCpuInjuries(MenuEntry *entry) { toggle_tweak(&s_cpuInjuriesOption, TW
 #include <string.h>
 #include <stdio.h>
 #define AMIGA_OPTIONS_FILE "save/OPTIONS.INI"
+#include "title_mod.h"
 extern int  swos_io_load_alloc(const uint8_t *name, uint8_t **out_buf, uint32_t *out_size);
 extern int  swos_io_save(const uint8_t *name, const uint8_t *buf, uint32_t size);
 extern void swos_io_free(void *p);
 enum { kOptGameLength, kOptPitchType, kOptAutoReplays, kOptTeamsEqual, kOptAutoSaveHl, kOptMenuMusic,
        kOptGameplay, kOptPitches, kOptCpuTactics, kOptStrongerKeepers, kOptCpuCards, kOptCpuInjuries,
-       kOptCount };
+       kOptTitleMusic, kOptCount };
 static const struct { const char *key; int16_t lo, hi; } kAmigaOptions[kOptCount] = {
     { "game_length", 0, 3 },          { "pitch_type", -2, 6 },        { "auto_replays", 0, 1 },
     { "all_teams_equal", 0, 1 },      { "auto_save_highlights", 0, 1 }, { "menu_music", 0, 1 },
     { "gameplay", 0, GAMEPLAY_STYLES - 1 }, { "pitches", 0, 1 },     { "cpu_tactics", 0, 1 },
     { "stronger_keepers", 0, 1 },     { "cpu_cards", 0, 1 },          { "cpu_injuries", 0, 1 },
+    { "title_music", 0, TITLE_MUSIC_COUNT - 1 },
 };
 static int16_t s_optionsSaved[kOptCount];
+static uint16_t s_titleMusicOption;     /* TITLE_MUSIC_* (title_mod.h) */
 static int32_t s_optionsKnown;          /* s_optionsSaved is what the file holds (or the defaults) */
 
 static void amiga_options_now(int16_t *v)
@@ -2480,17 +2498,14 @@ static void amiga_options_now(int16_t *v)
     v[kOptStrongerKeepers] = (int16_t)s_strongerKeepersOption;
     v[kOptCpuCards] = (int16_t)s_cpuCardsOption;
     v[kOptCpuInjuries] = (int16_t)s_cpuInjuriesOption;
+    v[kOptTitleMusic] = (int16_t)s_titleMusicOption;
 }
 
-void AmigaOptions_Load(void)
+/* save/OPTIONS.INI's values over `v` (what it lacks, or holds out of range, left as it is). */
+static void amiga_options_read(int16_t *v)
 {
-    extern uint16_t _pitchStyleOption;
-    extern void TacticsExpert_Set(int32_t expert);
-    extern void ApplyGameStyle(void);
-    int16_t v[kOptCount];
     uint8_t *buf = NULL;
     uint32_t size = 0;
-    amiga_options_now(v);                       /* (the defaults, for what the file lacks) */
     if (swos_io_load_alloc((const uint8_t *)AMIGA_OPTIONS_FILE, &buf, &size) == 0 && buf) {
         for (uint32_t i = 0; i < size;) {
             const uint32_t start = i;
@@ -2517,6 +2532,16 @@ void AmigaOptions_Load(void)
         }
         swos_io_free(buf);
     }
+}
+
+void AmigaOptions_Load(void)
+{
+    extern uint16_t _pitchStyleOption;
+    extern void TacticsExpert_Set(int32_t expert);
+    extern void ApplyGameStyle(void);
+    int16_t v[kOptCount];
+    amiga_options_now(v);                       /* (the defaults, for what the file lacks) */
+    amiga_options_read(v);
     /* (the Amiga's styles: AMIGA, DOS, MOON -- no 60 Hz tick for XBOX or AMIGA 60) */
     if (v[kOptGameplay] != GAMEPLAY_AMIGA && v[kOptGameplay] != GAMEPLAY_DOS && v[kOptGameplay] != GAMEPLAY_MOON)
         v[kOptGameplay] = GAMEPLAY_AMIGA;
@@ -2536,6 +2561,7 @@ void AmigaOptions_Load(void)
     s_strongerKeepersOption = (uint16_t)v[kOptStrongerKeepers];
     s_cpuCardsOption = (uint16_t)v[kOptCpuCards];
     s_cpuInjuriesOption = (uint16_t)v[kOptCpuInjuries];
+    s_titleMusicOption = (uint16_t)v[kOptTitleMusic];
     {
         uint32_t m = Tweaks_Mask() & ~(uint32_t)(TWEAK_STRONGER_GOALKEEPER_AI | TWEAK_CPU_CARDS | TWEAK_AI_INJURY_SUBS);
         if (s_strongerKeepersOption) m |= TWEAK_STRONGER_GOALKEEPER_AI;
@@ -2545,6 +2571,41 @@ void AmigaOptions_Load(void)
     }
     memcpy(s_optionsSaved, v, sizeof s_optionsSaved);
     s_optionsKnown = 1;
+}
+
+/* OPTIONS -> TITLE MUSIC (the Amiga's, in SETUP's row): HERO, the game's own tune, or Sensible
+ * Soccer's title music from 1.1 or 1.2 (title_mod.h: a module the player puts in sound/). The
+ * intro plays it (loader_intro.c), before the options are loaded, so it asks the file itself. A
+ * choice whose module is not in the drawer is passed over. */
+int32_t AmigaOptions_TitleMusic(void)
+{
+    int16_t v[kOptCount];
+    if (s_optionsKnown)
+        return s_titleMusicOption;
+    amiga_options_now(v);
+    v[kOptTitleMusic] = TITLE_MUSIC_HERO;
+    amiga_options_read(v);
+    return v[kOptTitleMusic];
+}
+const char *AmigaOptions_TitleMusicName(void)
+{
+    static const char *const k_names[TITLE_MUSIC_COUNT] = { "HERO", "SENSI 1.1", "SENSI 1.2" };
+    return k_names[s_titleMusicOption < TITLE_MUSIC_COUNT ? s_titleMusicOption : 0];
+}
+__attribute__((used, externally_visible))
+void ChangeTitleMusic(MenuEntry *entry)
+{
+    extern uint32_t RobNorthenLoader_C(uint32_t cmd, uint32_t arg1, uint8_t *name, uint8_t *buf);
+    uint16_t at = s_titleMusicOption;
+    for (int32_t tries = 0; tries < TITLE_MUSIC_COUNT; tries++) {
+        at = (uint16_t)((at + 1) % TITLE_MUSIC_COUNT);
+        const char *file = TitleMod_File(at);
+        if (!file || RobNorthenLoader_C(5u /* size */, 0, (uint8_t *)file, (uint8_t *)0) != 0)
+            break;
+    }
+    s_titleMusicOption = at;
+    entry->fg = (uintptr_t)AmigaOptions_TitleMusicName();
+    CallDrawMenuItem(entry);
 }
 
 /* Leaving OPTIONS (ExitOptions): the file written again when a row differs from what it holds. */
