@@ -4220,7 +4220,7 @@ Menu_EditTeams _editTeamsMenu = {
         }
     },
     {
-        { 12, 0, 10, 8 },
+        { 12, 0, 10, 8 },    /* (x 12, not 11: a two-digit number clear of the face card -- Playa, 2026-11-22) */
         { MENU_CMD_NUMBER, 0x0, 0 },
         MENU_CMD_END
     },

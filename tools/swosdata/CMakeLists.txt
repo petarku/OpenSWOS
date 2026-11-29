@@ -52,6 +52,13 @@ if(SD_PROJECT_NAME STREQUAL "" OR SD_APP_ID STREQUAL "")
   message(FATAL_ERROR "cannot read PROJECT_NAME / PROJECT_APP_ID from include/project_identity.h")
 endif()
 set(SD_DISPLAY_NAME "${SD_PROJECT_NAME} Setup")
+# The setup's Mac bundle id: PROJECT_SETUP_APP_ID when the header gives it as a string (OpenSWOS keeps
+# the id it first shipped with: macOS ties a player's folder permissions to it), else PROJECT_APP_ID.setup.
+file(STRINGS "${OPENSWOS_ROOT}/include/project_identity.h" _sd_setupid REGEX "^#define PROJECT_SETUP_APP_ID +\"")
+string(REGEX REPLACE "^#define PROJECT_SETUP_APP_ID +\"([^\"]*)\".*" "\\1" SD_SETUP_APP_ID "${_sd_setupid}")
+if(SD_SETUP_APP_ID STREQUAL "")
+  set(SD_SETUP_APP_ID "${SD_APP_ID}.setup")
+endif()
 
 # MSVC: link the C/C++ runtime statically (/MT), so the Windows .exe runs on a
 # machine without the VC++ redistributable. Only meaningful with a static Slint;
@@ -243,7 +250,7 @@ if(SD_WITH_APP)
         MACOSX_BUNDLE_BUNDLE_NAME "${SD_DISPLAY_NAME}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "${SD_APP_ID}.setup"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${SD_SETUP_APP_ID}"
         MACOSX_BUNDLE_ICON_FILE "SWOS")
       if(TARGET slint_cpp-shared)
         set_target_properties(openswos-setup PROPERTIES
