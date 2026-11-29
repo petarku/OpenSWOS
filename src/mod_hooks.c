@@ -369,6 +369,11 @@ void ModHooks_MatchEnded(const ModMatchResult *result)
     EACH(matchEnded) (*m_)->matchEnded(result);
 }
 
+void ModHooks_MatchLeft(void)
+{
+    EACH(matchLeft) (*m_)->matchLeft();
+}
+
 /* ---- the career (docs/MODS.md §27) ---- */
 
 /* The loaded career's "mods" members, kept as their JSON text: a mod that is off this session

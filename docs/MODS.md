@@ -1648,3 +1648,59 @@ two seasons, 32 chairman's scenes played inside the career's own flow, and its t
 the golden record's byte for byte. The autopilot answers RESULT for every fixture, so it never
 reaches MATCH or CUP_FINAL (a played or watched match): those two are checked by the rules test and
 by reading, not yet in a played career.
+
+## 38. Achievements: the achievements mod (2026-11-29)
+
+Things done in a match, each unlocked once and kept (`src/mod_achievements.c`, canonical,
+`bin/mods/achievements`, on by default, both targets): FIRST GOAL, HEADER, HAT-TRICK (one player,
+three in the match), CORNER and FREE KICK (a goal within **5 seconds** of the team's own corner /
+free kick being taken, before any other stoppage), PENALTY (in the match, not the shoot-out),
+BOOKED and SENT OFF (a player of the player's own team). Match only: no career milestones.
+
+**What counts:** only what a team the player controls does, **at that moment**
+(`ModApi_TeamControl`: the computer's team, or one F1 AUTOPLAY has taken, never counts), in an
+offline match really played (`ModApi_OfflineMatch`: not online, not a rig, not the career
+autopilot; `ModApi_TrainingMatch`: not a training game). Own goals and shoot-out kicks are not
+goals here. VIEW RESULT plays no match, so it unlocks nothing.
+
+**When it is told:** in the match, ACHIEVEMENT UNLOCKED blinks in the middle of the screen for 3
+seconds (real time, hidden while a replay shows; which one is not said there) -- `matchDrawn` on
+the PC, a canvas sprite at `spritesEnd` on the Amiga (include/mod_canvas.h, the autoplay mod's
+AUTO-PLAY's way). After the match, back in the menus, a box for each one unlocked, naming it: a
+dialog on the PC, the game's error box on the Amiga. The list: **EDIT -> ACHIEVEMENTS** (SWOS
+United's menus2020 EDIT / EXTRAS screen: its hidden LATEST NEWS entry becomes the row while the mod
+offers its `achievements` service -- methods `available` and `open`; on the Amiga the third row
+under EDIT TACTICS), every one DONE or NOT YET, the help line how to get the one the cursor is on.
+
+**Engine pieces (both targets, reading the match, never writing it):**
+- `ModApi_LastSetPiece`: the last corner or free kick TAKEN -- kind, team, frame. `mod_match.c`
+  watches `_gameStatePl`: while the game is stopped, `_gameState` says what the stoppage is and
+  `_lastTeamPlayedBeforeBreak` who takes it (game_timers.c sets both as it stops the game); when
+  play resumes that is the kick taken. Any new stoppage forgets it. A free kick is any of
+  `ST_FREE_KICK_*` and `ST_FOUL`.
+- `ModApi_TrainingMatch`.
+- `ModDef.matchLeft` (`ModHooks_MatchLeft`): back from any match the player played, at the end of
+  `InitializeInGameTeamsAndStartGame` after `PrepareMenuForFadeIn` -- a mod may show a box there.
+  Not after the arcade cabinet's.
+
+**Saves**, by each achievement's id (never renamed; a new one goes at the end of `kAch`): the PC's
+`mods/achievements/achievements.json` (`"format": "openswos-achievements"`, `"unlocked": [ids]`),
+the Amiga's `save/achievements_ACHIEVE.BIN` ("OSWACHV", version 1, a count byte, each id in 16
+bytes).
+
+**Test:** `SWOS_ACHIEVEMENTS_TEST=<n> SWOS_ACHIEVEMENTS_NO_BOX=1` (SDL, headless, a `USERPROFILE`
+of its own so the player's file is never touched): up to n matches of random national teams -- the
+computer's teams count in the test -- until all are unlocked, in turn from a kick-off, a corner, a
+penalty and a free kick by the box (`ModMatchSetup.restart`); every other one team 0 is player 1's
+(fire tapped every second, so its restarts are taken), every third one a card is a red. Every goal
+is logged with the last set piece and how many frames before it was taken; ACHIEVEMENTS TEST PASS /
+FAIL and what is missing. The original books only a team with a human controller, and one nobody
+controls never fouls, so BOOKED and SENT OFF need the tweaks built (`make SWOS_TWEAKS=1`) and
+`[tweaks] cpu_cards = true` in the run's SWOS.ini. Proved 2026-11-29: every achievement unlocked on
+the PC (CORNER at 4.4 s, FREE KICK at 3.2 s; goals 196 frames after the OTHER team's free kick and
+28 s after one's own not counted), and on the Amiga (FS-UAE) the EDIT row, the list, the blinking
+message, the box after the match and `ACHIEVE.BIN` read back as DONE.
+
+**Fixed on the way:** a `ModApi_PressFire` press still held at the final whistle held fire into
+the next mod match, whose wait for fire to be let go (`InitGameSaveTeams`) never ended: the press
+now ends with its match (`ModMatch_Ended`).

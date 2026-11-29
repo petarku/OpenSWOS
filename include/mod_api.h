@@ -134,6 +134,11 @@ typedef struct ModDef {
     void (*matchFrame)(void);           /* each frame played, after the clock moved */
     void (*matchEvent)(const ModMatchEvent *event);
     void (*matchEnded)(const ModMatchResult *result);   /* any match's final whistle */
+    /* Back from any match the player played (a friendly, a cup's, a season's, a career's; not the
+     * arcade cabinet's), its replay menu over and the menus about to show: a mod may show a box
+     * of its own here (ModApi_ShowError, ModApi_ShowDialog) -- the achievements mod's unlocks.
+     * Never a match: InitializeInGameTeamsAndStartGame's end. */
+    void (*matchLeft)(void);
     /* A match frame's picture, after its sprites, the bench and the statistics, before it is
      * shown: draw into it (ModApi_Frame; ModApi_DrawText in the match's fonts). The frame is drawn
      * whole again the next time, so nothing needs undrawing. SDL only (the Amiga AGA match frame
@@ -823,6 +828,20 @@ int32_t ModApi_ControlledPlayer(int32_t side, int16_t *x, int16_t *y);
 void    ModApi_StartShootout(void);             /* to penalties now */
 void    ModApi_Score(int16_t goals[2]);         /* the score now */
 uint32_t ModApi_MatchFrames(void);              /* frames played from kick-off */
+/* The last corner or free kick TAKEN in the match being played -- its kind, the team that took
+ * it (0 team 1, 1 team 2, as the match events number them) and the frame it was taken at
+ * (ModApi_MatchFrames: the ball back in play) -- for a goal's matchEvent: was it scored from
+ * one? Any other stoppage since (a throw-in, a goal kick, the keeper's ball, a penalty, a goal)
+ * forgets it: 0 then, and outside a match. A penalty is MODEVENT_PENALTY_GOAL's own. */
+enum { MODSETPIECE_NONE, MODSETPIECE_CORNER, MODSETPIECE_FREE_KICK };
+typedef struct {
+    uint8_t  kind;          /* MODSETPIECE_* */
+    int8_t   team;
+    uint32_t frame;
+} ModSetPiece;
+int32_t ModApi_LastSetPiece(ModSetPiece *out);
+/* 1 while a training game is played (PRACTICE's TEAM TRAINING: no opponent to play). */
+int32_t ModApi_TrainingMatch(void);
 /* A gameplay mod's words of the match state (ModDef matchWords; docs/MODS.md §36): NULL when it
  * has none (off, not a gameplay mod, or the pool full), else *count of them. */
 uint32_t *ModApi_MatchState(const char *slug, int32_t *count);
