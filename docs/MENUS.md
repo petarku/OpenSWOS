@@ -905,21 +905,26 @@ All in the loader and `UnpackMenu`. None occurs in the 47 compiled menus, and
   - CONTROLS: docs/CONTROLS.md §4 (with SWOS 2020's CONTROLLER SETUP, `openswos/joypadConfigMenu`,
     imported as it is from joypadConfig.mnu).
   - VIDEO OPTIONS: WINDOW MODE (windowed / fullscreen / exclusive, now: `Platform_SetFullscreenMode`),
-    WINDOW SCALE (now), VSYNC, WIDESCREEN, SMOOTH SCROLLING, SCALING, PIXEL FILTER, MONITOR, RENDERER
-    (from the next start, said in the note), ASPECT RATIO, AUTO CENTERING, SHOW FPS.
-  - AUDIO OPTIONS: the four volumes (`AudioSDL_SetKindVolumes`, 10% a step), MENU MUSIC (OPTIONS'
-    row), MATCH SOUNDS and MUSIC Amiga/PC, PC MENU MUSIC midi/mp3, COMMENTARY off/on/auto (all now),
-    OUTPUT mono/stereo (next start).
+    WINDOW SCALE (now), VSYNC, PICTURE SHAPE (ORIGINAL or AUTO / 4:3 / ... : [video] widescreen=false
+    or resolution) and FILL (MORE PITCH / STRETCH: widescreen=true / stretch; from the next start, as
+    is ORIGINAL to a shape and back), SMOOTH SCROLLING, SCALING, PIXEL FILTER, MONITOR, RENDERER
+    (from the next start, said in the note), AUTO CENTERING, SHOW FPS.
+  - AUDIO OPTIONS: the four volumes (`AudioSDL_SetKindVolumes`, 10% a step), MENU MUSIC amiga/pc/off
+    (OPTIONS' on/off row and the music's style in one), PC MENU MUSIC midi/mp3, TITLE MUSIC
+    united/amiga/pc midi/pc cd/off (the intro's, only what is there), MATCH SOUNDS amiga/pc, COMMENTARY off/on/auto (all now),
+    AMIGA SOUND OUTPUT mono/mixed/stereo (at once).
   - GAMEPLAY OPTIONS (how a match plays): GAME STYLE (`GameplayStyle_Set`), BALL CONTEST, STRONGER
     KEEPERS, CPU TACTICS -- the rest of SWOS 2020's gameplayOptions screen is
     OPTIONS' own rows, or other features (pitch selection, clash kits).
-  - APPEARANCE OPTIONS (how the game and its menus look; DISPLAY until 2026-11-25): GAME GRAPHICS (`[graphics] style`), MENU
-    LOOK, MENU CURSOR (below), MENU OPACITY, KIT COLOURS (RULES' too), GK/REF CLASH KITS, PITCH
-    PALETTE, KITS ON THE RESULT, RESULT BAND, SCOREBOARD, MOUSE POINTER.
+  - APPEARANCE OPTIONS (how the game and its menus look; DISPLAY until 2026-11-25): MATCH GRAPHICS (GAME GRAPHICS until 2026-11-28) (`[graphics] style`), MENU
+    BUTTON LOOK, MENU BUTTON ICONS (2026-11-27: the buttons' icons in their wells, or none --
+    `[mod.menus2020] icons`), MENU BACKGROUND, MENU OPACITY, MENU LOGO, KIT COLOURS (RULES' too), GK/REF CLASH KITS,
+    PITCH PALETTE, KITS ON THE RESULT, RESULT BAND, SCOREBOARD.
   - RULES OPTIONS: KIT COLOURS (which kits clash; APPEARANCE's too, the same setting), LEAGUE RULES, POINTS FOR A WIN, SUBSTITUTES,
     LEAGUE CRASH FIXES, CAREER EXACT LOADS.
   - GENERAL OPTIONS: AUTO SAVE REPLAYS (next start), HIGHLIGHT DEFAULT SPEED and FRAME INFO
-    OVERLAY (`ReplayV2_ViewerConfigure`, now), SKIP INTRO, INTRO PICTURES, PRE-MATCH PAUSE.
+    OVERLAY (`ReplayV2_ViewerConfigure`, now), SKIP INTRO, INTRO PICTURES, PRE-MATCH PAUSE, MOUSE
+    POINTER, MENU CURSOR (below; APPEARANCE's until 2026-11-27).
   The pages were sorted by topic on 2026-11-24 (ARTWORK became GAME GRAPHICS); SWOS.ini's keys
   are as they were.
 - **F6 in a menu** (SWOS 2020's controls.cpp:2202): with a game in progress, the main menu's SAVE
@@ -929,8 +934,8 @@ All in the loader and `UnpackMenu`. None occurs in the 47 compiled menus, and
   key outside a match; `SettingsMenus_MenuFrame` (MenuProc, SDL) takes it.
 - **MENU CURSOR** (`[video] menu_cursor`, SWOS 2020's `--flashing-menu-cursor`): flashing, the
   game's own, or steady -- `_kColorTableShine` held at its first colour.
-- **The rest of SWOS 2020's menu look** is its renderer's or its 2020 look, not ported: MENU ICONS
-  and the SWOS TV ICON (its main menu's pictures -- SWOS United's look), MENU SPRITE ANIMATION (its
+- **The rest of SWOS 2020's menu look** is its renderer's or its 2020 look, not ported: its MENU
+  ICONS option (ours, MENU BUTTON ICONS above, is SWOS United's button icons) and the SWOS TV ICON (its main menu's pictures -- SWOS United's look), MENU SPRITE ANIMATION (its
   main menu's animated balls and players), alpha-blended menus (its 32-bit renderer draws the menu
   over a picture; ours is 8bpp end to end), mouse cursor images; SCREEN FADE SPEED: SWOS 2020's
   DEFAULT is the DOS palette fade with half-frame delays, ours the Amiga's five-frame fade (0.1 s),
@@ -1029,12 +1034,27 @@ Two things a JSON menu may say that the packed format has no room for, for SWOS 
 
 - `description_entry` (the menu): its text entry N shows the selected entry's `description` (an
   entry's one line, empty for one without), set before each draw.
+- `icon_well` (an entry, 2026-11-27): `true` -- its icon in a square of its own at the box's
+  left, inside the frame (the box's height less 2 each way: 18x18 in a 20-high box), each pixel
+  the box's colour blended with the frame's light colour (its top / left edge) -- none at the top
+  row, half at the bottom; the text centred in the rest of the box (a left-aligned one after the
+  well). A picture of its own -- the tint, a `.bmp` icon on it -- shown over the finished picture
+  with its alpha, as a `.png` is (in the 8bpp frame the tint would be the palette's nearest colours:
+  bands); the entry's `image` goes in it (`image_x` / `image_y` 2: 1 px air). A
+  mod turns it on or off while the menu is up: `ModApi_SetMenuIconWell` (menus2020's icons
+  setting). Only on a box with a frame and a colour.
 - `image` (an entry): a `.bmp` under the data folder -- a mod's overlay first, as every read --
   drawn in the entry's box every menu frame, centred or at `image_x` / `image_y` from the box's
   top left (an icon beside the entry's text; negative reaches out over the box, as the main
   menu's TV, whose box is its housing: what is chosen and framed), each colour the nearest in the palette on screen,
   mapped again whenever that palette changes (a menu fades in from black); black and magenta
   (255, 0, 255) transparent. Loaded at its first draw. The chosen entry's frame line stays over it.
+  A `.png` instead (2026-11-25) keeps its alpha: not drawn into the 8bpp frame but over the
+  finished picture through `gfx.h` (`MenuExtras_Present`, from `ModHooks_FrameDrawn`), either
+  presenter, in the picture's pixels, its part-clear edges blended with whatever is under them
+  (the backdrop picture too) and darkened with the menus' fade (over the backdrop: faded out by it,
+  as the menu is); shown only while its menu is the one up, in the menus. Over everything drawn in
+  the frame: for a picture nothing else covers (the main menu's logo).
 
 The loader gives them to `menu_extras.c` as it builds a menu, and they are filed under the menu's
 final packed bytes (the pointer ShowMenu gets, `_currentMenuPtr`): a JSON-installed engine menu

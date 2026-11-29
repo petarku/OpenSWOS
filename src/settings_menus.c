@@ -48,6 +48,7 @@
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
+#include "swos_io.h"          /* swos_data_path: TITLE MUSIC's files */
 
 #define SETTINGS_MENU_NAME   "openswos/settingsMenu"
 #define SETTINGS_PAGE_NAME   "openswos/settingsPage"
@@ -164,17 +165,21 @@ typedef struct {
     void (*show)(char *out, int32_t cap);
     void (*change)(int32_t dir);            /* +1: fire or right, -1: left */
     uint16_t    labelColor;                 /* its label's background, kLabel* (0: the page's grey) */
+    int       (*off)(void);                 /* non-zero: greyed out, nothing to choose (NULL: never) */
 } Row;
 
-/* A label's background (settingsPage.json's labels are grey, 7): CONTROLS tells player 1's rows
- * from player 2's by colour as well as by name. */
+/* A label's background (settingsPage.json's labels are grey, 7). CONTROLS' players are told apart
+ * by name and by a gap between their blocks (Page.gaps), not by colour: no two colours that differ
+ * in both button looks suited (Redhair, 2026-11-28). */
 enum { kWaitColour = 15 };      /* a row waiting for a press: yellow (the Amiga look; PC: yellow-green) */
-enum { kLabelGrey = 7, kLabelPlayer1 = 11, kLabelPlayer2 = 10 };   /* (purple -- the Amiga look's blue -- and red) */
+enum { kLabelGrey = 7, kLabelPlayer1 = kLabelGrey, kLabelPlayer2 = kLabelGrey };
+enum { kValueOn = 13, kValueOff = 9 };  /* a value's background (settingsPage.json's 13), greyed (Row.off) */   /* (purple -- the Amiga look's blue -- and red) */
 
 typedef struct {
     const char *title;
     const Row  *rows;
     int32_t     count;
+    uint16_t    gaps;       /* bit i: a gap above row i (blocks, as OPTIONS has them); 0 none */
 } Page;
 
 enum { kRows = 12, kValueLen = 32 };
@@ -229,6 +234,8 @@ static void page_refresh(void)
         label->fg = (uintptr_t)s_page->rows[i].label;
         label->bgColor = s_page->rows[i].labelColor ? s_page->rows[i].labelColor : kLabelGrey;
         value->fg = (uintptr_t)s_values[i];
+        if (s_page->rows[i].off)        /* (only such rows: SELECT JOYPAD's wait colours its own) */
+            value->bgColor = (uint16_t)((value->bgColor & 0xFFF0) | (s_page->rows[i].off() ? kValueOff : kValueOn));
     }
     entry_at(Page_note)->fg = (uintptr_t)s_note;
 }
@@ -241,9 +248,40 @@ static void nav(int32_t ordinal, int32_t up, int32_t down)
     e->directionUp = e->directionDown = -1;
 }
 
+/* The rows where settingsPage.json has them, or -- a page with gaps -- each gap kGapLines lower
+ * from it on, the note and EXIT right below the last row (all of it inside the 4:3 picture's
+ * 200 lines). The file's places are kept from the first time, the entries are changed after. */
+static void page_layout(void)
+{
+    enum { kGapLines = 3, kStepLines = 12 };
+    static int32_t s_known, s_row0, s_note, s_exit;
+    int32_t i, shift = 0, n = s_page ? s_page->count : 0;
+    if (!s_known) {
+        s_row0 = entry_at(Page_label0)->y;
+        s_note = entry_at(Page_note)->y;
+        s_exit = entry_at(Page_exit)->y;
+        s_known = 1;
+    }
+    for (i = 0; i < kRows; i++) {
+        if (s_page && (s_page->gaps & (1u << i)))
+            shift += kGapLines;
+        entry_at(Page_label0 + 2 * i)->y = entry_at(Page_label0 + 2 * i + 1)->y =
+            (uint16_t)(s_row0 + i * kStepLines + shift);
+    }
+    if (shift && n > 0) {
+        const int32_t below = s_row0 + (n - 1) * kStepLines + shift + entry_at(Page_label0)->dwHeight;
+        entry_at(Page_note)->y = (uint16_t)(below + 2);
+        entry_at(Page_exit)->y = (uint16_t)(below + 2 + 12);
+    } else {
+        entry_at(Page_note)->y = (uint16_t)s_note;
+        entry_at(Page_exit)->y = (uint16_t)s_exit;
+    }
+}
+
 static void settingsPage_OnInit(void)
 {
     int32_t i, n = s_page ? s_page->count : 0;
+    page_layout();
     for (i = 0; i < n; i++) {
         const int32_t value = Page_label0 + 2 * i + 1;
         nav(value, i ? value - 2 : -1, i + 1 < n ? value + 2 : Page_exit);
@@ -272,13 +310,13 @@ static Uint32 s_holdNext;
 
 static void p1_select(int32_t dir), p2_select(int32_t dir), p1_setup(int32_t dir), p2_setup(int32_t dir),
             keys_change(int32_t dir), winmode_change(int32_t dir), scale_change(int32_t dir),
-            monitor_change(int32_t dir), res_change(int32_t dir), renderer_change(int32_t dir);
+            monitor_change(int32_t dir), shape_change(int32_t dir), renderer_change(int32_t dir);
 
 static int32_t no_repeat(void (*change)(int32_t))
 {
     static void (*const k[])(int32_t) = {
         p1_select, p2_select, p1_setup, p2_setup, keys_change,
-        winmode_change, scale_change, monitor_change, res_change, renderer_change,
+        winmode_change, scale_change, monitor_change, shape_change, renderer_change,
     };
     for (uint32_t i = 0; i < sizeof k / sizeof k[0]; i++)
         if (k[i] == change)
@@ -608,7 +646,8 @@ static const Row k_controlRows[] = {
     { "DISABLE SHOULDER BUTTONS", shoulders_show,  shoulders_change },
     { "STICK DEAD ZONE",          deadzone_show,   deadzone_change },
 };
-static const Page k_controlsPage = { "CONTROLS", k_controlRows, (int32_t)(sizeof k_controlRows / sizeof k_controlRows[0]) };
+static const Page k_controlsPage = { "CONTROLS", k_controlRows, (int32_t)(sizeof k_controlRows / sizeof k_controlRows[0]),
+                                     (1u << 4) | (1u << 8) };   /* player 1, player 2, the rest */
 _Static_assert(sizeof k_controlRows / sizeof k_controlRows[0] <= kRows, "a settings page holds kRows rows at most");
 
 /* ===================================================================== VIDEO */
@@ -653,12 +692,6 @@ static void scale_change(int32_t dir)
 static void vsync_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", on_off(O()->vsync)); }
 static void vsync_change(int32_t dir) { (void)dir; O()->vsync = !O()->vsync; later(); save(); }
 
-static void wide_show(char *o, int32_t c)
-{
-    static const char *const k[3] = { "OFF", "ON", "STRETCH" };
-    snprintf(o, (size_t)c, "%s", k[O()->widescreen >= 0 && O()->widescreen <= 2 ? O()->widescreen : 0]);
-}
-static void wide_change(int32_t dir) { O()->widescreen = step(O()->widescreen, dir, 3); later(); save(); }
 
 static void scroll_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", on_off(O()->subpixel_scroll)); }
 static void scroll_change(int32_t dir) { (void)dir; O()->subpixel_scroll = !O()->subpixel_scroll; Platform_SetSubpixelScroll(O()->subpixel_scroll); save(); }
@@ -725,38 +758,120 @@ static int32_t shape_index(void)
     return -1;
 }
 
-static void res_show(char *o, int32_t c)
+/* The display the game's window is on: its desktop size (16:9 when it can't be had). */
+static void display_size(int *dw, int *dh)
 {
+    SDL_DisplayMode dm;
+    SDL_Window *w = SDL_GetKeyboardFocus();        /* (the game's window: it has the keys) */
+    const int d = w ? SDL_GetWindowDisplayIndex(w) : O()->screen;
+    *dw = 16;
+    *dh = 9;
+    if (SDL_GetDesktopDisplayMode(d >= 0 ? d : 0, &dm) == 0 && dm.w > 0 && dm.h > 0) {
+        *dw = dm.w;
+        *dh = dm.h;
+    }
+}
+
+/* AUTO's shape, as WINDOW SCALE's AUTO shows its factor: the nearest of the shapes when it is
+ * within 3 % of one (3440x1440 is 21:9, as sold), else the display's own, reduced. */
+static void auto_shape(char *o, int32_t c)
+{
+    int dw, dh;
+    display_size(&dw, &dh);
+    const double r = (double)dw / dh;
+    for (int32_t i = 1; i < kShapes; i++) {
+        const double k = (double)k_shapes[i].w / k_shapes[i].h;
+        if (r > k * 0.97 && r < k * 1.03) {
+            snprintf(o, (size_t)c, "AUTO (%s)", k_shapes[i].name);
+            return;
+        }
+    }
+    int a = dw, b = dh;
+    while (b) { const int t = a % b; a = b; b = t; }
+    snprintf(o, (size_t)c, "AUTO (%d:%d)", dw / a, dh / a);
+}
+
+/* PICTURE SHAPE, then FILL (Playa, 2026-11-26): what WIDESCREEN and ASPECT RATIO were, the shape
+ * chosen first. ASPECT RATIO said AUTO (16:9) with WIDESCREEN OFF, the picture its own shape all
+ * the same. SWOS.ini keeps its keys: ORIGINAL is [video] widescreen=false; another shape is
+ * [video] resolution (AUTO: the display's), filled with more pitch (widescreen=true) or the
+ * original picture stretched over it (widescreen=stretch). Between ORIGINAL and a shape: from the
+ * next start, as WIDESCREEN was; from one shape to another at once. */
+static int32_t s_runWide = -1;  /* the widescreen this run started with (the page's first show) */
+static int32_t s_fill;          /* FILL while the shape is ORIGINAL: 1 MORE PITCH, 2 STRETCH */
+
+static void shape_start(void)
+{
+    if (s_runWide < 0)
+        s_runWide = O()->widescreen;
+    if (!s_fill)
+        s_fill = O()->widescreen == 2 ? 2 : 1;
+}
+
+static void shape_show(char *o, int32_t c)
+{
+    shape_start();
     const int32_t i = shape_index();
-    if (i >= 0)
+    if (O()->widescreen == 0)
+        snprintf(o, (size_t)c, "ORIGINAL");
+    else if (i == 0)
+        auto_shape(o, c);
+    else if (i > 0)
         snprintf(o, (size_t)c, "%s", k_shapes[i].name);
     else
         snprintf(o, (size_t)c, "%dX%d", O()->res_w, O()->res_h);
 }
-static void res_change(int32_t dir)
+static void shape_change(int32_t dir)
 {
     extern int Video_ResolutionChanged(const PlatformInitOptions *o, int dw, int dh);
-    int32_t i = shape_index();
+    shape_start();
+    const int32_t now = O()->widescreen == 0 ? 0 : 1 + (shape_index() < 0 ? 0 : shape_index());
+    const int32_t pos = step(now, dir, kShapes + 1);   /* (0 ORIGINAL, then k_shapes) */
     int dw = 16, dh = 9;
-    i = i < 0 ? 0 : step(i, dir, kShapes);
-    O()->res_w = k_shapes[i].w;
-    O()->res_h = k_shapes[i].h;
+    if (pos == 0) {
+        s_fill = O()->widescreen;
+        O()->widescreen = 0;
+    } else {
+        if (O()->widescreen == 0)
+            O()->widescreen = s_fill;
+        O()->res_w = k_shapes[pos - 1].w;
+        O()->res_h = k_shapes[pos - 1].h;
+    }
+    if (O()->widescreen != s_runWide) {     /* (ORIGINAL or not: the start sets the picture up) */
+        later();
+        save();
+        return;
+    }
     if (O()->res_w > 0) {
         dw = O()->res_w;
         dh = O()->res_h;
     } else {
-        SDL_DisplayMode dm;
-        SDL_Window *w = SDL_GetKeyboardFocus();        /* (the game's window: it has the keys) */
-        const int d = w ? SDL_GetWindowDisplayIndex(w) : O()->screen;
-        if (SDL_GetDesktopDisplayMode(d >= 0 ? d : 0, &dm) == 0 && dm.h > 0) {
-            dw = dm.w;
-            dh = dm.h;
-        }
+        display_size(&dw, &dh);
     }
+    Platform_SetStretchShape(O()->res_w, O()->res_h);  /* (STRETCH: the window takes it) */
     if (Video_ResolutionChanged(O(), dw, dh))
-        note(i ? "THE PICTURE'S SHAPE: MORE PITCH WHEN WIDER" : "THE DISPLAY'S OWN SHAPE");
+        note(pos > 1 ? "MORE PITCH WHEN WIDER" : "THE DISPLAY'S OWN SHAPE");
     else
-        note("THE PICTURE'S SHAPE, WITH WIDESCREEN ON");
+        note(pos > 1 ? "THE WINDOW'S SHAPE, THE PICTURE STRETCHED OVER IT" : "THE DISPLAY'S OWN SHAPE");
+    save();
+}
+
+static void fill_show(char *o, int32_t c)
+{
+    shape_start();
+    snprintf(o, (size_t)c, "%s", O()->widescreen == 0 ? "-" : O()->widescreen == 2 ? "STRETCH" : "MORE PITCH");
+}
+static void fill_change(int32_t dir)
+{
+    (void)dir;
+    shape_start();
+    if (O()->widescreen == 0) {
+        note("A SHAPE FIRST: ORIGINAL FILLS NOTHING");
+        return;
+    }
+    O()->widescreen = O()->widescreen == 2 ? 1 : 2;
+    s_fill = O()->widescreen;
+    later();
     save();
 }
 
@@ -787,21 +902,21 @@ static void fps_change(int32_t dir)
 static void filter_show(char *o, int32_t c);       /* (APPEARANCE OPTIONS' section, below) */
 static void filter_change(int32_t dir);
 static const Row k_videoRows[] = {
+    { "MONITOR",            monitor_show,  monitor_change },
     { "WINDOW MODE",        winmode_show,  winmode_change },
     { "WINDOW SCALE",       scale_show,    scale_change },
-    { "VSYNC",              vsync_show,    vsync_change },
-    { "WIDESCREEN",         wide_show,     wide_change },
-    { "SMOOTH SCROLLING",   scroll_show,   scroll_change },
+    { "AUTO CENTERING",     centre_show,   centre_change },
+    { "PICTURE SHAPE",      shape_show,    shape_change },   /* ([video] widescreen=false, or resolution) */
+    { "FILL",               fill_show,     fill_change },    /* ([video] widescreen=true / stretch) */
     { "SCALING",            scaling_show,  scaling_change },
     { "PIXEL FILTER",       filter_show,   filter_change },     /* (beside SCALING: APPEARANCE's until 2026-11-24) */
-    { "MONITOR",            monitor_show,  monitor_change },
     { "RENDERER",           renderer_show, renderer_change },
-    /* (launcher options, agent A) */
-    { "ASPECT RATIO",       res_show,      res_change },     /* ([video] resolution: the shape, not a size) */
-    { "AUTO CENTERING",     centre_show,   centre_change },
+    { "VSYNC",              vsync_show,    vsync_change },
+    { "SMOOTH SCROLLING",   scroll_show,   scroll_change },
     { "SHOW FPS",           fps_show,      fps_change },
 };
-static const Page k_videoPage = { "VIDEO OPTIONS", k_videoRows, (int32_t)(sizeof k_videoRows / sizeof k_videoRows[0]) };
+static const Page k_videoPage = { "VIDEO OPTIONS", k_videoRows, (int32_t)(sizeof k_videoRows / sizeof k_videoRows[0]),
+                                  (1u << 4) | (1u << 8) };   /* the window, the picture, the drawing */
 _Static_assert(sizeof k_videoRows / sizeof k_videoRows[0] <= kRows, "a settings page holds kRows rows at most");
 
 /* ===================================================================== AUDIO */
@@ -833,14 +948,6 @@ static void volc_change(int32_t d) { vol_change(&O()->vol_chants, d); }
 static void volt_change(int32_t d) { vol_change(&O()->vol_commentary, d); }
 static void vole_change(int32_t d) { vol_change(&O()->vol_effects, d); }
 
-static void menumusic_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", on_off(_menuMusic)); }
-static void menumusic_change(int32_t dir)
-{
-    extern void ChangeMenuMusic(MenuEntry *entry);      /* OPTIONS' row: the music, and [options] */
-    (void)dir;
-    ChangeMenuMusic(entry_at(Page_note));
-}
-
 /* The menus' music again, in the style chosen: StopMusic, then the menu's song. */
 static void music_restart(void)
 {
@@ -865,18 +972,35 @@ static void sound_change(int32_t dir)
     save();
 }
 
-static void music_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", DosMusic_Style() ? "PC" : "AMIGA"); }
+/* MENU MUSIC: AMIGA, PC or OFF -- the menus' music and its style in one row (they were two, MENU
+ * MUSIC on/off and MUSIC Amiga/PC: Redhair). OFF keeps the style it had (the intro's title music
+ * without united_title.mp3 goes by it); without the Amiga's sound, PC and OFF only. */
+static void music_show(char *o, int32_t c)
+{
+    snprintf(o, (size_t)c, "%s", !_menuMusic ? "OFF" : DosMusic_Style() ? "PC" : "AMIGA");
+}
 static void music_change(int32_t dir)
 {
-    (void)dir;
-    if (_gNoAmigaSound) {
-        note("NO AMIGA MUSIC: THE SETUP MADE NONE");
+    extern void ChangeMenuMusic(MenuEntry *entry);      /* OPTIONS' row: the music, and [options] */
+    /* the order: AMIGA, PC, OFF (left: back) */
+    const int32_t now = !_menuMusic ? 2 : DosMusic_Style() ? 1 : 0;
+    int32_t next = (now + (dir < 0 ? 2 : 1)) % 3;
+    if (next == 0 && _gNoAmigaSound)
+        next = dir < 0 ? 2 : 1;
+    if (next == 2) {                                    /* off */
+        if (_menuMusic)
+            ChangeMenuMusic(entry_at(Page_note));
         return;
     }
-    DosMusic_SetStyle(!DosMusic_Style());
-    O()->music_style = DosMusic_Style();
-    music_restart();
-    save();
+    if (DosMusic_Style() != (next == 1)) {
+        DosMusic_SetStyle(next == 1);
+        O()->music_style = DosMusic_Style();
+        save();
+    }
+    if (!_menuMusic)
+        ChangeMenuMusic(entry_at(Page_note));          /* on, in the style just set */
+    else
+        music_restart();
 }
 
 static void pcmusic_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", DosMusic_MenuRecording() ? "MP3" : "MIDI"); }
@@ -892,13 +1016,42 @@ static void pcmusic_change(int32_t dir)
     save();
 }
 
-static void pctitle_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", DosMusic_TitleMidi() ? "MIDI" : "MP3"); }
-static void pctitle_change(int32_t dir)
+/* TITLE MUSIC: the intro's music, its own row (it hung on MUSIC: PC and PC TITLE MUSIC; the Amiga's
+ * style played SWOS United's MP3 all the same -- Redhair). Only what is there is offered: UNITED
+ * with united_title.mp3, AMIGA with the Amiga's sound, MIDI with title.xmi, CD with title.mp3. */
+static int32_t title_there(int32_t which)
 {
-    (void)dir;
-    DosMusic_SetTitleMidi(!DosMusic_TitleMidi());
-    O()->title_midi = DosMusic_TitleMidi();
-    note(DosMusic_Style() ? "FROM THE NEXT START" : "WITH MUSIC: PC; FROM THE NEXT START");
+    extern int32_t MusicStream_Exists(const char *name);
+    switch (which) {
+    case DOSMUSIC_TITLE_UNITED: return MusicStream_Exists("united_title");
+    case DOSMUSIC_TITLE_AMIGA:  return !_gNoAmigaSound;
+    case DOSMUSIC_TITLE_MIDI: {
+        char path[1024];
+        FILE *f = fopen(swos_data_path("sound_dos/title.xmi", path, (uint32_t)sizeof path), "rb");
+        if (f)
+            fclose(f);
+        return f != NULL;
+    }
+    case DOSMUSIC_TITLE_CD:     return MusicStream_Exists("title");
+    default:                    return 1;
+    }
+}
+static void title_show(char *o, int32_t c)
+{
+    static const char *const k_names[DOSMUSIC_TITLE_COUNT] = { "UNITED", "AMIGA", "PC MIDI", "PC CD", "OFF" };
+    snprintf(o, (size_t)c, "%s", k_names[DosMusic_TitleMusic()]);
+}
+static void title_change(int32_t dir)
+{
+    int32_t at = DosMusic_TitleMusic();
+    for (int32_t i = 0; i < DOSMUSIC_TITLE_COUNT; i++) {
+        at = (at + (dir < 0 ? DOSMUSIC_TITLE_COUNT - 1 : 1)) % DOSMUSIC_TITLE_COUNT;
+        if (title_there(at))
+            break;
+    }
+    DosMusic_SetTitleMusic(at);
+    O()->title_music = at;
+    note("FROM THE NEXT START");
     save();
 }
 
@@ -915,30 +1068,35 @@ static void commentary_change(int32_t dir)
     save();
 }
 
-static void mono_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", O()->audio_mono ? "MONO" : "STEREO"); }
+static void mono_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", O()->audio_mono == 1 ? "MONO" : O()->audio_mono == 2 ? "MIXED" : "STEREO"); }
 static void mono_change(int32_t dir)
 {
     extern void AudioSDL_SetMono(int mono);
-    (void)dir;
-    O()->audio_mono = !O()->audio_mono;
+    /* MONO, MIXED, STEREO (audio_mono 1, 2, 0) */
+    static const int8_t order[] = { 1, 2, 0 };
+    int32_t at = O()->audio_mono == 1 ? 0 : O()->audio_mono == 2 ? 1 : 2;
+    at = (at + (dir < 0 ? 2 : 1)) % 3;
+    O()->audio_mono = order[at];
     AudioSDL_SetMono(O()->audio_mono);
     save();
 }
 
 static const Row k_audioRows[] = {
+    /* the four volumes together, then the music, the match's sounds, the commentary; the Amiga
+     * output last (it is the Amiga music's and the Amiga match sounds' both) */
     { "MUSIC VOLUME",           volm_show,       volm_change },
     { "CROWD CHANTS VOLUME",    volc_show,       volc_change },
     { "COMMENTARY VOLUME",      volt_show,       volt_change },
     { "BALL AND WHISTLE",       vole_show,       vole_change },
-    { "MENU MUSIC",             menumusic_show,  menumusic_change },
-    { "MATCH SOUNDS",           sound_show,      sound_change },
-    { "MUSIC",                  music_show,      music_change },
+    { "MENU MUSIC",             music_show,      music_change },
     { "PC MENU MUSIC",          pcmusic_show,    pcmusic_change },
-    { "PC TITLE MUSIC",         pctitle_show,    pctitle_change },
+    { "TITLE MUSIC",            title_show,      title_change },
+    { "MATCH SOUNDS",           sound_show,      sound_change },
     { "COMMENTARY",             commentary_show, commentary_change },
-    { "OUTPUT",                 mono_show,       mono_change },
+    { "AMIGA SOUND OUTPUT",     mono_show,       mono_change },
 };
-static const Page k_audioPage = { "AUDIO OPTIONS", k_audioRows, (int32_t)(sizeof k_audioRows / sizeof k_audioRows[0]) };
+static const Page k_audioPage = { "AUDIO OPTIONS", k_audioRows, (int32_t)(sizeof k_audioRows / sizeof k_audioRows[0]),
+                                  1u << 4 };   /* the four volumes, then the rest */
 _Static_assert(sizeof k_audioRows / sizeof k_audioRows[0] <= kRows, "a settings page holds kRows rows at most");
 
 /* ===================================================================== GAMEPLAY */
@@ -998,26 +1156,34 @@ static void keepers_change(int32_t dir)
 }
 #endif
 
-/* GAME GRAPHICS: [graphics] style amiga | dos | 2020 -- what the pitch, HUD and menus are drawn from
- * (main.c reads it before anything is loaded: from the next start). */
+/* MATCH GRAPHICS (GAME GRAPHICS till 2026-11-28): [graphics] style -- the pitch and the match's
+ * sprites (players, keepers, goals, flags, the bench) and its palette; the HUD, the fonts and the
+ * menus stay as they are (main.c reads it before anything is loaded: from the next start). Three
+ * tiers, by where the art comes from (Redhair, 2026-11-27): OCS/ECS, the Amiga 500's (ocs:
+ * grafs/, swos_io.c ocs_remap -- only with the Amiga version's files); PC/AGA, the A1200's, whose
+ * pitches are the PC's (amiga; a SWOS.ini's dos, the PC game's own sprites, shows as this too: the
+ * two look the same); 2020/DLC, SWOS 2020's pitches and a pitch DLC's (2020). */
 static int32_t art_index(void)
 {
     if (!O()->dos_graphics)
-        return 0;
+        return O()->ocs_graphics ? 0 : 1;
     return strcmp(O()->dos_dir, "grafs_2020") == 0 ? 2 : 1;
 }
 static void art_show(char *o, int32_t c)
 {
-    static const char *const k[3] = { "AMIGA", "PC DOS", "SWOS 2020" };
+    static const char *const k[3] = { "OCS/ECS", "PC/AGA", "2020/DLC" };
     snprintf(o, (size_t)c, "%s", k[art_index()]);
 }
 static void art_change(int32_t dir)
 {
     extern int swos_data_exists(const char *rel);
-    const int32_t i = step(art_index(), dir, 3);
-    O()->dos_graphics = i != 0;
-    if (i)
-        snprintf(O()->dos_dir, sizeof O()->dos_dir, "%s", i == 2 ? "grafs_2020" : "grafs_dos");
+    int32_t i = step(art_index(), dir, 3);
+    if (i == 0 && !swos_data_exists("grafs/swcpich1.map"))     /* (no Amiga version's files: not offered) */
+        i = step(i, dir, 3);
+    O()->ocs_graphics = i == 0;
+    O()->dos_graphics = i == 2;
+    if (i == 2)
+        snprintf(O()->dos_dir, sizeof O()->dos_dir, "%s", "grafs_2020");
     if (i == 2 && !swos_data_exists("grafs_2020/pitch1.dat")) {
         s_restartPending = 1;
         note("NO SWOS 2020 PITCHES: THE PC GAME'S; NEXT START");
@@ -1026,7 +1192,7 @@ static void art_change(int32_t dir)
     save();
 }
 
-/* MENU LOOK: [mod.dosmenus] look amiga | pc -- the PC menu shading mod's (src/mod_dosmenus.c, which
+/* MENU BUTTON LOOK: [mod.dosmenus] look amiga | pc -- the PC menu shading mod's (src/mod_dosmenus.c, which
  * follows it at once; F5 still flips it for the run). */
 static void look_show(char *o, int32_t c)
 {
@@ -1043,7 +1209,7 @@ static void look_change(int32_t dir)
     const char *v = ModApi_Setting("dosmenus", "look", PROJECT_MENU_LOOK_AMIGA ? "amiga" : "pc");
     (void)dir;
     ModApi_SetSetting("dosmenus", "look", strcmp(v, "pc") == 0 ? "amiga" : "pc");
-    if (!Mods_IsOn("dosmenus"))
+    if (!Mods_IsOn("dosmenus"))         /* (part of SWOS United: never off there; an OpenSWOS player's may be) */
         note("THE PC MENU SHADING MOD IS OFF: OPTIONS, MODS");
     else if (!swos_data_exists("grafs_dos/FILL.256"))
         note("PC DOS NEEDS THE PC GAME'S DATA");
@@ -1124,6 +1290,66 @@ static void clashkits_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", O(
 /* Which kits are too alike ([graphics] kit_colours, kit_variants.h): EXTENDED judges by how alike the
  * colours look (CIEDE2000), ORIGINAL by the original's tables. */
 static void kitcols_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", O()->kit_colours ? "EXTENDED" : "ORIGINAL"); }
+/* MENU BACKGROUND: SWOS United's own picture behind the menus (menu_backgrounds.c), AMIGA (black
+ * and purple, the default) or PC (blue and black), at once. Greyed with the Menu backgrounds mod
+ * on: its picture is shown then. */
+static int menubg_off(void)
+{
+    extern int32_t Mods_IsOn(const char *slug);
+    return Mods_IsOn("backgrounds");
+}
+static int logo_hd(void)
+{
+    extern const char *ModApi_Setting(const char *slug, const char *key, const char *fallback);
+    return strcmp(ModApi_Setting("menus2020", "logo", "pixel"), "hd") == 0;
+}
+static void menubg_show(char *o, int32_t c)
+{
+    snprintf(o, (size_t)c, "%s", menubg_off() ? "MOD" : O()->menu_background == 1 ? "PC BLUE" : "AMIGA PURPLE");
+}
+/* MENU LOGO: the main menu's logo as its pixels (PIXEL) or drawn smooth at the window's resolution
+ * (HD) -- [mod.menus2020] logo, mod_menus2020.c (the mod is part of the game, never listed under
+ * MODS, so its settings are here: this and MENU BUTTON ICONS). Seen as the main menu is come back to. */
+static void logo_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", logo_hd() ? "HD" : "PIXEL"); }
+static void logo_change(int32_t dir)
+{
+    extern int32_t ModApi_SetSetting(const char *slug, const char *key, const char *value);
+    (void)dir;
+    ModApi_SetSetting("menus2020", "logo", logo_hd() ? "pixel" : "hd");
+}
+/* MENU BUTTON ICONS: the buttons' icons, each in its well at the button's left (menu_extras.c), or none
+ * -- [mod.menus2020] icons: the main menu's (mod_menus2020.c) and the online gameplay style
+ * buttons' (united_ui.c United_ButtonIcons). Seen as a menu with them is shown again. */
+static int icons_on(void)
+{
+    extern const char *ModApi_Setting(const char *slug, const char *key, const char *fallback);
+    return strcmp(ModApi_Setting("menus2020", "icons", "on"), "off") != 0;
+}
+static void icons_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", icons_on() ? "ON" : "OFF"); }
+static void icons_change(int32_t dir)
+{
+    extern int32_t ModApi_SetSetting(const char *slug, const char *key, const char *value);
+    (void)dir;
+    ModApi_SetSetting("menus2020", "icons", icons_on() ? "off" : "on");
+}
+static void menubg_change(int32_t dir)
+{
+    extern void MenuBackgrounds_Choose(int which);
+    extern uint8_t _aGrafsMenubgRaw[];
+    extern void LoadOverlayToFrontbuffer(const uint8_t *path);
+    extern void DrawMenu(void);
+    (void)dir;
+    if (menubg_off()) {
+        note("THE MENU BACKGROUNDS MOD IS ON: ITS PICTURE");
+        return;
+    }
+    O()->menu_background = !O()->menu_background;
+    MenuBackgrounds_Choose(O()->menu_background);
+    save();
+    LoadOverlayToFrontbuffer(_aGrafsMenubgRaw);   /* (the menus' backdrop again, the new one) */
+    DrawMenu();
+}
+
 static void kitcols_change(int32_t dir)
 {
     (void)dir;
@@ -1277,27 +1503,31 @@ static const Page k_gameplayPage = { "GAMEPLAY OPTIONS", k_gameplayRows, (int32_
 _Static_assert(sizeof k_gameplayRows / sizeof k_gameplayRows[0] <= kRows, "a settings page holds kRows rows at most");
 
 static const Row k_displayRows[] = {
-    { "GAME GRAPHICS",      art_show,      art_change },
-    { "MENU LOOK",          look_show,     look_change },
-    { "MENU CURSOR",        cursor_show,   cursor_change },
-    { "MENU OPACITY",       opacity_show,  opacity_change },
+    { "MATCH GRAPHICS",     art_show,      art_change },
+    { "PITCH PALETTE",      pitchpal_show, pitchpal_change },
     { "KIT COLOURS",        kitcols_show,  kitcols_change },    /* (RULES' too: which kits clash) */
     { "GK/REF CLASH KITS",  clashkits_show, clashkits_change },
-    { "PITCH PALETTE",      pitchpal_show, pitchpal_change },
-    { "KITS ON THE RESULT", reskits_show,  reskits_change },
-    { "RESULT BAND",        resband_show,  resband_change },
     { "SCOREBOARD",         board_show,    board_change },
-    { "MOUSE POINTER",      pointer_show,  pointer_change },     /* (CONTROLS has no room: CALL BENCH twice) */
+    { "RESULT BAND",        resband_show,  resband_change },
+    { "KITS ON THE RESULT", reskits_show,  reskits_change },
+    { "MENU BUTTON LOOK",   look_show,     look_change },     /* (the buttons' shading; MENU BACKGROUND below) */
+    { "MENU BUTTON ICONS",  icons_show,    icons_change },    /* (2026-11-27; MENU CURSOR went to GENERAL for its row) */
+    { "MENU BACKGROUND",    menubg_show,   menubg_change, 0, menubg_off },
+    { "MENU OPACITY",       opacity_show,  opacity_change },
+    { "MENU LOGO",          logo_show,     logo_change },
 };
-static const Page k_displayPage = { "APPEARANCE OPTIONS", k_displayRows, (int32_t)(sizeof k_displayRows / sizeof k_displayRows[0]) };
+static const Page k_displayPage = { "APPEARANCE OPTIONS", k_displayRows, (int32_t)(sizeof k_displayRows / sizeof k_displayRows[0]),
+                                    1u << 7 };   /* the match's, then the menus' (from MENU BUTTON LOOK) */
 _Static_assert(sizeof k_displayRows / sizeof k_displayRows[0] <= kRows, "a settings page holds kRows rows at most");
 
 static const Row k_rulesRows[] = {
-    { "KIT COLOURS",             kitcols_show,  kitcols_change },   /* (which kits clash: online, both players'; DISPLAY's too) */
 #if SWOS_TWEAK_FIXES
     { "LEAGUE RULES",            lrules_show,   lrules_change },
     { "POINTS FOR A WIN",        points_show,   points_change },
     { "SUBSTITUTES",             subs_show,     subs_change },
+#endif
+    { "KIT COLOURS",             kitcols_show,  kitcols_change },   /* (which kits clash: online, both players'; DISPLAY's too) */
+#if SWOS_TWEAK_FIXES
     { "LEAGUE CRASH FIXES",      lfix_show,     lfix_change },
 #endif
     { "CAREER EXACT LOADS",      exact_show,    exact_change },
@@ -1306,12 +1536,14 @@ static const Page k_rulesPage = { "RULES OPTIONS", k_rulesRows, (int32_t)(sizeof
 _Static_assert(sizeof k_rulesRows / sizeof k_rulesRows[0] <= kRows, "a settings page holds kRows rows at most");
 
 static const Row k_generalRows[] = {
-    { "AUTO SAVE REPLAYS",       autosave_show, autosave_change },
-    { "HIGHLIGHT DEFAULT SPEED", hlspeed_show,  hlspeed_change },
-    { "FRAME INFO OVERLAY",      overlay_show,  overlay_change },
     { "SKIP INTRO",              intro_show,    intro_change },
     { "INTRO PICTURES",          reels_show,    reels_change },
     { "PRE-MATCH PAUSE",         loadpause_show, loadpause_change },
+    { "AUTO SAVE REPLAYS",       autosave_show, autosave_change },
+    { "HIGHLIGHT DEFAULT SPEED", hlspeed_show,  hlspeed_change },
+    { "FRAME INFO OVERLAY",      overlay_show,  overlay_change },
+    { "MOUSE POINTER",           pointer_show,  pointer_change },   /* (APPEARANCE's till 2026-11-25: MENU LOGO took its row) */
+    { "MENU CURSOR",             cursor_show,   cursor_change },    /* (APPEARANCE's till 2026-11-27: MENU BUTTON ICONS took its row) */
 };
 static const Page k_generalPage = { "GENERAL OPTIONS", k_generalRows, (int32_t)(sizeof k_generalRows / sizeof k_generalRows[0]) };
 _Static_assert(sizeof k_generalRows / sizeof k_generalRows[0] <= kRows, "a settings page holds kRows rows at most");

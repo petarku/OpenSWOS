@@ -185,16 +185,32 @@ MAIN_SLOTS = {
 # and MODES (16), which this menu never shows (COMPETE and PRACTICE have them): the menu replaces
 # the compiled one in place, so it has no more entries. COMPETE's CLASSIC CAREER MODE goes.
 ROW_Y, ROW_H, ROW_STEP = 41, 24, 28
-CAREER_BUTTONS = [("classicCareer", "multiplayer", 1, "CLASSIC CAREER", 4, "classicCareer"),
-                  ("worldCareer", "modes", 155, "WORLD 26/27 CAREER", 15, "worldCareer")]
+# Each with an icon (Playa's drawings, 2026-11-26) at a column, the icon and the text centred together
+# in the box -- left of the text on the left buttons, right of it on the right ones, as the rows
+# above: spaces before or after the text move it (2 px each).
+# .pngs, their own colours, drawn over the buttons' shading (mod_hooks.c ModHooks_FrameDrawn).
+# WORLD's text and its icon's column are set again as the menu opens (mod_menus2020.c world_button:
+# the installed World package's season, WORLD 26/27, or WORLD CAREER); these are what it starts as.
+CAREER_BUTTONS = [("classicCareer", "multiplayer", 1, "     CLASSIC CAREER", 4, "classicCareer",
+                   "classic_career.png", 11),
+                  ("worldCareer", "modes", 155, "WORLD CAREER     ", 12, "worldCareer",
+                   "world_career.png", 114)]
 CONTINUE_Y = 154        # (on screen 154..173: 3 under the last row's 150, 4 over SAVE / LOAD's 178)
 # The SWOS United logo's place in the CREDITS entry: SWOS 2020's 293,185 less the entry's 281,182
 # and ConvertMenu's +8 (mod_menus2020.c kCreditsPicX / kCreditsPicY: keep the two the same).
 CREDITS_PICTURE_AT = (293 - 281 - 8, 185 - 182)
-# The banner's size (scripts/make_united_logo.py writes it): 31 high, in the band above the buttons
-# (0..40) right of the TV (1..42).
-LOGO_SIZE = (258, 31)
-LOGO_INK_RIGHT = 256        # (the D's last column in it: the banner ends where the right buttons do)
+# The logo's size (scripts/make_united_logo.py writes it): SWOS over UNITED, SWOS as wide as the
+# Amiga title's "Sensible"; its ink fills it but for the last column (LOGO_INK).
+LOGO_SIZE = (130, 66)
+LOGO_INK = (129, 66)
+# The whole menu but the logo this much lower than SWOS 2020's (2026-11-25: the stacked logo above
+# it, the Amiga's look): there is room under the ticker (the picture's 272 rows, the menu's at 36).
+MENU_DOWN = 10
+MENU_TOP = 36               # (the menu's 0 on the picture: menu_load_json.c's +36)
+# A small BETA under the logo while SWOS United is in test (False: none).
+BETA = True
+BETA_GAP = 2                # (rows between the logo and it)
+SMALL_FONT_H = 6            # (the menus' small font's height)
 # The LIVE CAST TV's size (scripts/make_menus2020_icons.py TV_SIZE): SWOS 2020's 42x38, pixel for
 # pixel, at the left buttons' edge (x 1) in the band above them (y 1..38). It was four fifths as big
 # from 2026-11-20 (Playa: clear of the banner); the banner is narrower instead.
@@ -372,14 +388,16 @@ def build_main(doc):
                           {"op": "invisible"}]}
     extra = {"multiplayer": (multiplayer, credits_origin), "modes": (modes, credits_origin)}
     # ... and in their places, SWOS United's careers (CAREER_BUTTONS): PRACTICE's row's look, a
-    # colour each (CLASSIC brown, WORLD dark yellow), the text centred.
+    # colour each (CLASSIC 4 brown / orange, WORLD 12 brown / red), the text centred.
     row_origin = by_name["replays"][1]
-    for name, slot, x, text, colour, handler in CAREER_BUTTONS:
+    for name, slot, x, text, colour, handler, icon, icon_x in CAREER_BUTTONS:
         extra[slot] = ({"kind": "entry", "name": name,
                         "coords": {"x": x, "y": ROW_Y + 3 * ROW_STEP, "w": 148, "h": ROW_H},
                         "commands": [{"op": "text", "flags": "0x10", "literal": text},
                                      {"op": "colors", "frame_color": 0, "background_color": colour},
-                                     {"op": "onselect_fire", "func": mod(handler)}]}, row_origin)
+                                     {"op": "onselect_fire", "func": mod(handler)}],
+                        "image": "grafs_2020/menus2020/%s" % icon,
+                        "image_x": icon_x, "image_y": (ROW_H - 16) // 2}, row_origin)
 
     remap = {}
     for new, name in enumerate(MAIN_ORDER):
@@ -431,24 +449,38 @@ def build_main(doc):
                       {"op": "nav", "left": -1, "right": -1, "up": -1, "down": MAIN_ORDER.index("competition")},
                       {"op": "onselect_fire", "func": mod("liveCast")}]
 
-    # SWOS United's banner across the top, right of the TV (1..42) in the band above the buttons
-    # (they start at 41), centred in x 50..311 (the menu's right edge: SWOS 2020's screen 319, our
-    # 4:3 screen's 335), y 0..40: the third filler, never chosen (no handler,
-    # nothing leads to it). Its picture is ours, not SWOS 2020's -- committed, grafs_united/logo.bmp
-    # in the mod, made LOGO_SIZE from docs/images/swosunited-banner.png by scripts/make_united_logo.py.
+    # SWOS United's logo above the buttons: the third filler, never chosen (no handler, nothing
+    # leads to it). Its picture is ours, not SWOS 2020's -- committed, grafs_united/logo.png in the
+    # mod (its soft edges' alpha kept: menu_extras.c), made LOGO_SIZE by scripts/make_united_logo.py.
+    # Under it, while there are test builds, a small BETA: the fourth filler, a text.
     logo = ordered[filler + 2][0]
     logo["name"] = "logo"
-    # (its last letter's last column, LOGO_INK_RIGHT, on the right buttons' last: 155 + 148 - 1)
-    logo["coords"] = {"x": 155 + 148 - 1 - LOGO_INK_RIGHT, "y": (40 - LOGO_SIZE[1] + 1) // 2,
+    beta = ordered[filler + 3][0] if BETA else None
+    # centred over the buttons (1 .. 155 + 148 - 1), and between the picture's top and the first
+    # row's (ROW_Y, its origin 1, MENU_DOWN lower) the same room above and below it, BETA with
+    # it -- reaching up out of the menu's 0 (a y down to -MENU_TOP is still on the picture)
+    first_row = MENU_TOP + ROW_Y + 1 + MENU_DOWN
+    tall = LOGO_INK[1] + (BETA_GAP + SMALL_FONT_H if BETA else 0)
+    logo["coords"] = {"x": round((1 + 155 + 148 - 1) / 2 - (LOGO_INK[0] - 1) / 2),
+                      "y": (first_row - tall) // 2 - MENU_TOP,
                       "w": LOGO_SIZE[0], "h": LOGO_SIZE[1]}
-    logo["image"] = "grafs_united/logo.bmp"
+    logo["image"] = "grafs_united/logo.png"
     logo["commands"] = [{"op": "colors", "frame_color": 0, "background_color": 0}]
+    if beta:
+        beta["name"] = "beta"
+        beta["coords"] = {"x": logo["coords"]["x"], "y": logo["coords"]["y"] + LOGO_INK[1] + BETA_GAP,
+                          "w": LOGO_INK[0], "h": SMALL_FONT_H}
+        beta["commands"] = [{"op": "colors", "frame_color": 0, "background_color": 0},
+                            {"op": "text", "flags": "0x7", "literal": "BETA"}]   # (the small font, grey as the build line, centred)
 
+    for it, _o in ordered:          # (all of it lower, but the logo and BETA: placed above)
+        if it is not logo and it is not beta and "coords" in it:
+            it["coords"]["y"] += MENU_DOWN
     doc["items"] = emit(ordered)
     doc["name"] = "swosMainMenu"
     doc["onInit"] = mod("mainInit")
-    doc["onDraw"] = None
-    doc["onReturn"] = mod("mainDrawn")         # (each frame: the TV's live / idle picture)
+    doc["onDraw"] = mod("mainDraw")            # (each frame: the TV's live / idle picture)
+    doc["onReturn"] = mod("mainDrawn")         # (... and as the menu is come back to)
     doc["defaultEntry"] = 0
     return doc
 

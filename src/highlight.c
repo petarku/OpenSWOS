@@ -803,6 +803,9 @@ void DrawReplayFrame(void)
         extern int32_t  ReplayV2_Loaded(void);
         extern void     ReplayV2_DrawFrame(void);
         if (_playHighlightFlag != 0 && ReplayV2_Loaded()) {
+            /* (the HUD layer cleared before the frame: the frame box goes on it, then the score) */
+            extern void Platform_HudLayerReset(void);
+            Platform_HudLayerReset();
             ReplayV2_DrawFrame();
             if (_replayState == 0)
                 return;
@@ -1041,14 +1044,19 @@ after_decode:
         if (hudLayer) {
             /* Cleared first: the layer is reset by DrawSprites (sprites.c), which a replay
              * never runs, so each frame's score was drawn over every one before it -- a whole
-             * match's 2-0 on top of its 1-0 and 0-0 (the recordings player, 2026-11-07). */
+             * match's 2-0 on top of its 1-0 and 0-0 (the recordings player, 2026-11-07). A .SRP's
+             * frame cleared it before its frame (above): its frame box is on it already. */
             extern void Platform_HudLayerReset(void);
-            Platform_HudLayerReset();
+            extern int32_t ReplayV2_Loaded(void);
+            extern uint16_t _playHighlightFlag;
+            if (!(_playHighlightFlag != 0 && ReplayV2_Loaded()))
+                Platform_HudLayerReset();
             _frontbufferBasePtr = (uintptr_t)hudLayer;
             extern int _menu_draw_x_offset;
-            Platform_HudLayerMark((int)bx + _menu_draw_x_offset, (int)by, 64, 32);
+            Platform_HudLayerMark((int)bx + _menu_draw_x_offset, (int)by - 14, 64, 46);   /* (the clock over it too) */
         }
 #endif
+        const uint16_t scoreX = bx, scoreY = by;   /* (where the clock goes over it) */
         uint16_t lTens = leftGoals / 10,  lUnits = leftGoals % 10;
         uint16_t rTens = rightGoals / 10, rUnits = rightGoals % 10;
 
@@ -1067,6 +1075,20 @@ after_decode:
         if (rTens) { DarkenRectangle(SPR_BIG_0_ALT + rTens, bx, by); bx += 12; }
         DarkenRectangle(SPR_BIG_0_ALT + rUnits, bx, by);
 #ifdef SWOS_SDL_BUILD
+        {   /* A .SRP's frame holds the minute on the match's clock: the clock over the score,
+             * the game's own picture of it (game_state.c GameState_BuildClock). */
+            extern int32_t  ReplayV2_Loaded(void), ReplayV2_FrameMinute(void);
+            extern uint16_t GameState_BuildClock(uint8_t, uint8_t, uint8_t);
+            extern uint16_t _copyTimeSprite;
+            extern uint16_t _playHighlightFlag;
+            const int32_t minute = _playHighlightFlag != 0 && ReplayV2_Loaded() ? ReplayV2_FrameMinute() : -1;
+            if (minute >= 0 && minute < 200) {
+                const uint16_t clock = GameState_BuildClock((uint8_t)(minute / 100), (uint8_t)(minute / 10 % 10),
+                                                            (uint8_t)(minute % 10));
+                _copyTimeSprite = 1;            /* (the match's own clock, built again after) */
+                DarkenRectangle(clock, scoreX, (uint16_t)(scoreY - 12));   /* (over it, left-aligned, 2 px apart) */
+            }
+        }
         if (hudLayer)
             _frontbufferBasePtr = savedFbBase;
 #endif

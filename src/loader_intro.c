@@ -10,6 +10,7 @@
 #include "display.h"
 #include "input.h"
 #include "audio.h"
+#include "dos_music.h"       /* DOSMUSIC_TITLE_*: TITLE MUSIC */
 #include <string.h>            /* memcpy/memset — both builds (Amiga loader re-stride) */
 #ifdef SWOS_SDL_BUILD
 #include <stdio.h>             /* (the title track's log line) */
@@ -97,9 +98,10 @@ extern int16_t LoadRNCToBufferNoBlit(uint8_t *name, uint8_t *dest);     /* asset
  * from the hero audio bank data. Then applies preset 0 and marks
  * audio as active.
  * ================================================================ */
-/* The title track is SWOS United's MP3 (united_title.mp3): it plays on through POWERED BY, to the
- * main menu (LoaderIntro_EndPowered). The Amiga's tune stops at fire -- its samples share memory
- * with the sprites the game loads meanwhile (intro_chip_ram.h). */
+/* The title track is TITLE MUSIC's -- SWOS United's MP3 (united_title.mp3), the PC floppy's MIDI one
+ * (title.xmi), title.mp3 or the Amiga's tune: it plays on through POWERED BY, to the main menu
+ * (LoaderIntro_EndPowered). (On the Amiga the tune's samples share memory with the sprites the game
+ * loads meanwhile, intro_chip_ram.h; SDL keeps them apart.) */
 static int32_t s_titleStream;
 
 /* The title music's fade-in run by the next wait's frames (loaderIntroWaitForFireOrTimeout), not
@@ -145,25 +147,49 @@ static void loaderIntroEnsureMenuMusicPlaying(void)
         extern int AudioSDL_StreamStart(const char *name, int loop);
         extern int AudioSDL_PcSongStart(const char *stem, int loop);
         extern int32_t DosMusic_Style(void);
-        extern int32_t DosMusic_TitleMidi(void);
-        /* SWOS United's title track (Playa, 2026-11-20): daXX's remix of Goalscoring Superstar
-         * Hero, sound_dos/united_title.mp3 (from SWOS 2020's music DLC, laid in by the installer,
-         * scripts/build_installer.sh), whatever the music style, repeated until fire. Without it:
-         * [audio] music = pc: [audio] title_music = midi plays sound_dos/title.xmi (SWOS 2020's
-         * floppy title song, from a mod) on the emulated card, else the PC CD release's title
-         * song, sound_dos/title.mp3. */
-        if (AudioSDL_StreamStart("united_title", 1) == 0) {
+        extern int32_t DosMusic_TitleMusic(void);
+        /* AUDIO OPTIONS' TITLE MUSIC ([audio] title_music, dos_music.h), its own row since
+         * 2026-11-27 (it hung on MUSIC: PC and PC TITLE MUSIC before -- Redhair): UNITED, SWOS
+         * United's title track (Playa, 2026-11-20: daXX's remix of Goalscoring Superstar Hero,
+         * sound_dos/united_title.mp3 from SWOS 2020's music DLC, laid in by the installer); AMIGA,
+         * the Amiga's tune; MIDI, sound_dos/title.xmi (the PC floppy's title song) on the emulated
+         * card; CD, sound_dos/title.mp3 (the PC CD's, or a mod's); OFF, none. A file not there:
+         * SWOS United's, else the Amiga's. Every one plays on, repeated, through
+         * POWERED BY and the logo to the main menu (s_titleStream). */
+        const int32_t want = DosMusic_TitleMusic();
+        int32_t started = 0;
+        if (want == DOSMUSIC_TITLE_OFF) {
+            fprintf(stderr, "[music] title track: none (TITLE MUSIC: OFF)\n");
+            started = 1;
+        }
+        if (!started && want == DOSMUSIC_TITLE_MIDI && AudioSDL_PcSongStart("title", 1) == 0) {
+            fprintf(stderr, "[music] title track: sound_dos/title.xmi\n");
+            started = s_titleStream = 1;
+        }
+        if (!started && want == DOSMUSIC_TITLE_CD && AudioSDL_StreamStart("title", 1) == 0) {
+            fprintf(stderr, "[music] title track: sound_dos/title.mp3\n");
+            started = s_titleStream = 1;
+        }
+        if (!started && want != DOSMUSIC_TITLE_AMIGA && AudioSDL_StreamStart("united_title", 1) == 0) {
             fprintf(stderr, "[music] title track: sound_dos/united_title.mp3\n");
-            s_titleStream = 1;
-        } else
-        if (DosMusic_Style() && DosMusic_TitleMidi() && AudioSDL_PcSongStart("title", 0) == 0) {
-        } else
-        if (DosMusic_Style() && AudioSDL_StreamStart("title", 0) == 0) {
+            started = s_titleStream = 1;
+        }
+        if (!started)
+            fprintf(stderr, "[music] title track: the Amiga's tune\n");
+        if (started) {
         } else
         if (AudioSDL_StartSong(heroSongBuffer, HERO_SONG_BUFFER_BYTES,
                                g_introChipRam.titleTuneSamples, (int)sizeof g_introChipRam.titleTuneSamples, 0) != 0) {
             /* Load failed — keep audio silent but mark "loaded" so we
              * don't hammer the player every vblank. */
+        } else {
+            /* On through POWERED BY to the main menu as the others (it was stopped after
+             * POWERED BY, three seconds in -- Redhair): SDL keeps its samples apart from the
+             * sprites (intro_chip_ram.h), the Amiga's sharing of them is not here. HERO has
+             * no loop-back: repeated, as the arcade's attract loop does it. */
+            extern void AudioSDL_SetSongLoop(int loop);
+            AudioSDL_SetSongLoop(1);
+            s_titleStream = 1;
         }
         _audioBankLoaded = 1;
     }
@@ -334,11 +360,14 @@ static void loaderIntroLoadFrameToFrontbufferAlt(const uint8_t *filename)
         const char *base = slash ? slash + 1 : (const char *)filename;
         const uint8_t *rgba = NULL;
         int32_t w = 0, h = 0;
+        int rule = 0;
+        extern int MenuBackdrop_Pick(const uint8_t **rgba, int32_t *w, int32_t *h, int *rule);
         if ((strcasecmp(base, "swosuntd.raw") == 0 || strcasecmp(base, "powered.raw") == 0) &&
-            ModHooks_MenuBackdrop(&rgba, &w, &h) && rgba) {
+            MenuBackdrop_Pick(&rgba, &w, &h, &rule) && rgba) {
             for (uint32_t i = 0; i < FRONTBUFFER_SIZE_TOTAL_BYTES; i++)
                 if (dstAlt[i] == 0)
                     dstAlt[i] = MENU_BACKDROP_KEY;
+            Platform_SetMenuBackdropRule(rule);
             Platform_SetIntroBackdrop(rgba, w, h);
         }
     }
@@ -427,12 +456,15 @@ static int32_t intro_clicked(void)
 
 #ifdef AGA
 /* The title picture's caption glows (Playa, 2026-11-23): its ink and the fire button's bright red
- * are palette entries 31 and 128, white and red like the logo's own but never its pixels
- * (scripts/make_loader_logos.sh), so their copper colours pulse slowly -- between 70% and full
- * over three seconds -- with now and then a one-step flicker. The picture's fades write them back
- * from the palette (ApplyFadeStep), so nothing needs restoring. */
+ * are palette entries 31 and 128, the button's other colours 138, 150, 158 and 160 (its glint the
+ * ink's white) -- the whole button pulses -- like the logo's own but never its pixels
+ * (scripts/make_loader_logos.sh), so their copper colours pulse -- between 35% and full, every
+ * 1.6 s (Playa, 2026-11-25: the 70% over three seconds was too tame). The copper has 4 bits a
+ * channel: the SDL build shows the pulse in 8 bits (Platform_PaletteFine), smooth. (No random dips any more: a pulse,
+ * not a flicker -- Playa, 2026-11-25.) The picture's fades write them back from the palette
+ * (ApplyFadeStep), so nothing needs restoring. */
 static int32_t s_titleGlow;
-enum { kGlowInk = 31, kGlowRed = 128, kGlowPeriod = 150 };
+enum { kGlowInk = 31, kGlowRed = 128, kGlowPeriod = 80, kGlowMin = 90 };   /* (1.6 s; 35% .. full) */
 
 static void title_glow(uint32_t frame)
 {
@@ -445,18 +477,14 @@ static void title_glow(uint32_t frame)
     static const int16_t kCos16[16] = {   /* 0.5 + 0.5 cos, x 256, a sixteenth of a turn each */
         256, 246, 219, 177, 128, 79, 37, 10, 0, 10, 37, 79, 128, 177, 219, 246
     };
-    static uint32_t s_seed = 0x2026u, s_flickerUntil;
     const uint16_t *palette = (const uint16_t *)_paletteTable[_paletteIndex];
     const uint32_t ph = (frame % kGlowPeriod) * 16u * 16u / kGlowPeriod;    /* 0..255 */
     const int32_t c0 = kCos16[ph >> 4], c1 = kCos16[((ph >> 4) + 1) & 15];
-    int32_t level = 179 + (77 * (c0 + (c1 - c0) * (int32_t)(ph & 15) / 16)) / 256;   /* 0.7 .. 1 of 256 */
-    s_seed = s_seed * 1103515245u + 12345u;
-    if (((s_seed >> 16) & 63) == 0)     /* (about once a second: a short dip) */
-        s_flickerUntil = frame + 3;
-    if (frame < s_flickerUntil)
-        level -= 26;
-    for (int32_t k = 0; k < 2; k++) {
-        const int32_t idx = k ? kGlowRed : kGlowInk;
+    const int32_t level = kGlowMin + ((256 - kGlowMin) * (c0 + (c1 - c0) * (int32_t)(ph & 15) / 16)) / 256;
+    static const int16_t kGlowing[] = { kGlowInk, kGlowRed, 138, 150, 158, 160 };  /* (the button's all:
+                                                 *  make_loader_logos.c k_buttonGlow, the logo's never) */
+    for (int32_t k = 0; k < (int32_t)(sizeof kGlowing / sizeof kGlowing[0]); k++) {
+        const int32_t idx = kGlowing[k];
         const uint16_t c = palette[idx];
         const uint16_t r = (uint16_t)((((c >> 8) & 15) * level + 128) >> 8);
         const uint16_t g = (uint16_t)((((c >> 4) & 15) * level + 128) >> 8);
@@ -466,6 +494,15 @@ static void title_glow(uint32_t frame)
         __asm__ volatile ("move.w %0,(%1)" : : "d"((uint16_t)(r << 8 | g << 4 | b)), "a"(dst) : "memory");
 #else
         *dst = (uint16_t)(r << 8 | g << 4 | b);
+#endif
+#ifdef SWOS_SDL_BUILD
+        {   /* (the same level in 8 bits a channel: smooth) */
+            extern void Platform_PaletteFine(int idx, uint16_t copperWord, uint8_t r, uint8_t g, uint8_t b);
+            Platform_PaletteFine(idx, (uint16_t)(r << 8 | g << 4 | b),
+                                 (uint8_t)(((c >> 8) & 15) * 17 * level / 256),
+                                 (uint8_t)(((c >> 4) & 15) * 17 * level / 256),
+                                 (uint8_t)((c & 15) * 17 * level / 256));
+        }
 #endif
     }
 }

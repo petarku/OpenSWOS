@@ -73,6 +73,14 @@
  * Ranked and league results still go to sensiblesoccer.de (the account ids are the same). */
 #define PROJECT_ACCOUNT_API     "https://swos.swosunited.com/api/"
 
+/* SWOS 2020's live matches (src/live_cast_fork.inc, LIVE CAST): its livestream server on swos.eu --
+ * the list of the matches live now over HTTPS, and a match's stream (/watch/<id>, a WebSocket) on
+ * its plain port, the one SWOS 2020's own client talks to (the SWOS-API repo's client,
+ * united_live2020.c). */
+#define PROJECT_LIVE2020_LIST_URL   "https://swos.eu:2020/api/live"
+#define PROJECT_LIVE2020_HOST       "swos.eu"
+#define PROJECT_LIVE2020_WATCH_PORT 2019
+
 /* The challenges' and speedruns' records online (src/mod_online_records.c): where SWOS 2020's
  * galoreapi_v15.php and swosapi_v3.php are -- SWOS-API (third_party/swos-api) once it is
  * deployed; today SWOS 2020's own folder on sensiblesoccer.de. No trailing slash. */
@@ -106,6 +114,12 @@
  * MULTIPLAYER SETTINGS' commentary and chat rows, JOIN AMIGA SUPER LEAGUE, JOIN DISCORD, HELP
  * DESK (src/online_menus.c): 1 hides them, 0 keeps them for a fork that builds them. */
 #define PROJECT_HIDE_SWOS2020_EXTRAS 0       /* (SWOS United builds them: kept, the owner 2026-11-02) */
+
+/* The Atari Jaguar's players (the setup's "Atari Jaguar players", from the cartridge; [graphics]
+ * sprites = jaguar): 1 keeps the setup from offering them -- not its extra, not GAME OPTIONS'
+ * Players row -- for a project that does not want them yet; a SWOS.ini that already asks for them
+ * still gets them. 0 offers them. */
+#define PROJECT_HIDE_JAGUAR 1                /* (SWOS United: not mature enough yet, Redhair 2026-11-27) */
 
 /* MATCH MAKING as SWOS 2020 draws it (src/online_menus.c, its matchMakingMenu_OnDraw_New): the
  * seven-row table always drawn, MODE and JOIN / REQUESTED / ACCEPT, the red page arrows, HOST
@@ -144,14 +158,15 @@
  * fork lists the mods its game is built on. A downloaded (DLC) mod is never static. */
 /* SWOS United: every SWOS 2020 mod is part of the game (the owner and Playaveli, 2026-11-07) --
  * its main menu, its challenge and speedrun screens, SWOS Galore, the news ticker, and the
- * records read from SWOS 2020's servers. */
-#define PROJECT_STATIC_MODS     "menus2020, challenges2020, swos2020-challenges, speedrun2020, galore2020, ticker, online-records, discord2020, teamimport2020"
+ * records read from SWOS 2020's servers. And the PC menu shading (dosmenus, 2026-11-25): APPEARANCE
+ * OPTIONS' MENU BUTTON LOOK = PC is its, so it is the game's, not a mod to turn off. */
+#define PROJECT_STATIC_MODS     "menus2020, challenges2020, swos2020-challenges, speedrun2020, galore2020, ticker, online-records, discord2020, teamimport2020, dosmenus, pitchdecals"
 
 /* DEFAULT MODS: canonical mods this game turns ON by default whatever their manifest's "default"
  * says -- still listed, and a player may turn them off ([mods] disabled), unlike a static one.
  * Slugs, separated by commas or spaces. OpenSWOS: none (each mod.json's "default" decides). A
- * fork lists the ones its look is built on (SWOS United: dosmenus). */
-#define PROJECT_DEFAULT_MODS    "dosmenus, display2020, scoreboard"   /* (display2020: OpenSWOS's since 2026-11-10, off
+ * fork lists the ones its look is built on (SWOS United: display2020, scoreboard). */
+#define PROJECT_DEFAULT_MODS    "display2020, scoreboard"   /* (display2020: OpenSWOS's since 2026-11-10, off
                                                                             *  there; its scoreboard part is the scoreboard mod's) */
 
 /* OFF MODS: canonical mods this game turns OFF by default whatever their manifest's "default"

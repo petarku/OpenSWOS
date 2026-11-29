@@ -96,6 +96,7 @@ typedef struct {
     int                    screen;           /* target display index (0 = primary). The window opens on / fullscreens on this monitor and its size is auto-fitted to that screen's usable bounds. Clamped to a valid display. PC-only */
     int                    audio_mono;       /* 1 = down-mix to mono (default), 0 = Amiga panned */
     int                    dos_graphics;     /* 1 = render DOS-version graphics. PC-only */
+    int                    ocs_graphics;     /* 1 = the Amiga 500's (OCS/ECS) pitches and players, grafs/ ([graphics] style = ocs) */
     int                    jag_graphics;     /* 1 = the Atari Jaguar's sprites (bin/grafs_jag) */
     /* Sprite shading (docs/PALETTE_V2.md §5). Both off is the 16-colour Amiga
      * look exactly, which is the point: the shaded sprites become the default
@@ -117,11 +118,12 @@ typedef struct {
     int                    hair_shading;     /* 1 = shade hair the game leaves flat (black), 0 = as the game has it */
     int                    shade_step;       /* sixteenths between kit shades: 16, 16-N, 16-2N, 16-3N; hair too */
     int                    clash_kits;       /* [graphics] clash_kits: SWOS 2020's GK/REF CLASH KITS (clash_kits.c), 0 = off */
+    int                    menu_background;  /* [graphics] menu_background: 0 amiga (default), 1 pc (menu_backgrounds.c) */
     int                    kit_colours;      /* [graphics] kit_colours: KIT_RULE_EXTENDED (default) or KIT_RULE_ORIGINAL (kit_variants.h) */
     int                    kit_art;          /* the UNIFORM screen's kit drawings: 0 = the Amiga's, 1 = the Jaguar's (kit_art.h) */
     int                    sound_style;      /* a match's sounds: 0 = the Amiga's, 1 = the PC game's samples (dos_sound.h) */
     char                   commentary_dir[260]; /* the folder of commentary categories; "" = sound_dos/commentary */
-    int                    title_midi;       /* with music_style 1: 1 = the intro plays sound_dos/title.xmi on the emulated chip, 0 = title.mp3 */
+    int                    title_music;      /* the intro's music (dos_music.h DOSMUSIC_TITLE_*): SWOS United's, the Amiga's, title.xmi, title.mp3, none */
     int                    menu_recording;   /* with music_style 1: 1 = play sound_dos/menu.mp3, 0 = menu.xmi on the emulated chip */
     int                    music_style;      /* the menus' music: 0 = the Amiga's, 1 = the PC game's menu.xmi (dos_music.h) */
     int                    commentary;       /* the PC game's commentary: 0 off, 1 on (over the Amiga's sounds too), 2 auto = with sound_style 1 */
@@ -136,6 +138,9 @@ typedef struct {
     int                    replay_frame_overlay; /* 1 = the viewer's frame box shows at first (I toggles it) */
     int                    vol_music, vol_chants, vol_commentary, vol_effects;  /* 0..100 ([audio] *_volume) */
     int                    replay_half_speed;    /* 1 = recordings start at half speed in the viewer */
+    int                    replay_box_x, replay_box_y; /* the viewer's frame box, moved with the mouse:
+                                                        * its top left in picture pixels; -1 the
+                                                        * bottom left (the default) */
     char                   matchmaker[80];   /* [netplay] matchmaker: the server MULTIPLAYER logs in to,
                                               * "host" or "host:port". Typed on the login menu and saved
                                               * there; empty = a server on this machine. */
@@ -247,6 +252,10 @@ int  Platform_OpenUrl(const char *url);
  * the game's). 62: a colour of the game's own backdrop (33-62), which no menu element uses. */
 #define MENU_BACKDROP_KEY 62
 void Platform_SetMenuBackdrop(const uint8_t *rgba, int w, int h);
+/* How the next backdrop set is drawn: 0 covering the window, cropped to its aspect (a mod's
+ * picture); 1 SWOS United's own (menu_backgrounds.c): pixel for pixel from its centre at the
+ * picture's 3X and above, scaled up only where it no longer fills, below 3X scaled with it. */
+void Platform_SetMenuBackdropRule(int rule);
 /* 1 while a true-colour backdrop is set: the menus' backdrop panel is MENU_BACKDROP_KEY. */
 int  Platform_MenuBackdropOn(void);
 /* The menus' picture behind the intro's pictures, faded with them (their key-colour pixels show
@@ -270,6 +279,7 @@ void Platform_VolumeKey(int key);        /* Shift+1..6 in a match: a volume down
 /* Set the windowed-mode integer scale factor (1..4) at runtime. Called
  * from the +/- key handlers. No-op while fullscreen. */
 void Platform_SetWindowScale(int scale);    /* 0: AUTO; a number: that, or the most that fits */
+void Platform_SetStretchShape(int w, int h);  /* PICTURE SHAPE (0 x 0: AUTO): STRETCH's window shape */
 /* WINDOW SCALE is AUTO: the most whole times the picture fits the monitor's usable area,
  * framed, again whenever the monitor or the picture's size changes. */
 int  Platform_WindowScaleAuto(void);
@@ -340,6 +350,17 @@ const uint8_t *Platform_FrameShown(void);
  * within 100 ms. */
 void           Platform_TrueColourBegin(void);
 void           Platform_TrueColourPixel(int x, int y, uint8_t index, uint32_t rgb);
+/* What MENU OPACITY shows through the menu frame's pixel at x, y (dosmenus' PC look mixes its
+ * shading so): 1, the colour under it and the opacity 0-255; 0 where the pixel is solid. */
+int            Platform_MenuUnder(int x, int y, uint32_t *rgb, int *alpha);
+/* The menus' fade as their opacity over the backdrop picture, 0..255; 255: none (platform_sdl.c). */
+int            Platform_MenuFadeAlpha(void);
+/* A palette entry in 8 bits a channel where the copper has 4 (a glow that should pulse, not
+ * step): shown while the copper still holds `copperWord` there, given again each frame. */
+void           Platform_PaletteFine(int idx, uint16_t copperWord, uint8_t r, uint8_t g, uint8_t b);
+/* A menu overlay's colour under the menus' fade (gfx.h Gfx_DrawTextureTint): darkened as the
+ * palette is, or over the backdrop picture faded out as the menu is; white when no fade. */
+SDL_Color      Platform_MenuFadeTint(void);
 uint8_t       *Platform_HudLayerBuffer(void);
 
 /* A cutscene over the whole picture (src/mod_api.c ModApi_Cutscene*, the PC cutscenes mod):
