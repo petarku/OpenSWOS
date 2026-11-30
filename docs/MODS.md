@@ -1652,14 +1652,14 @@ by reading, not yet in a played career.
 ## 38. Achievements: the achievements mod (2026-11-29)
 
 Things done in a match, each unlocked once and kept (`src/mod_achievements.c`, canonical,
-`bin/mods/achievements`, on by default, both targets), twelve, in the art pack's order: SCORE FIRST
-GOAL, SCORE HEADER, GET RED CARD, SCORE HAT TRICK (one player, three in the match), SCORE FROM
-CORNER, SCORE 10 GOALS (the team's score reaches 10 in one match), SCORE IN 90TH MINUTE (a goal with
-the clock at 89 or 90, not in extra time), SCORE IN EXTRA TIME, DOMINATE POSSESSION (75% of the
-ball at the final whistle, as the statistics count it: `ModApi_Possession`), SCORE FROM FREE KICK
-(corner and free kick: a goal within **5 seconds** of the team's own kick being taken, before any
-other stoppage), SCORE PENALTY (in the match, not the shoot-out), GET YELLOW CARD (cards: a player
-of the player's own team). Match only: no career milestones.
+`bin/mods/achievements`, on by default, both targets), twelve, in the art pack's order: OFF THE MARK (a goal), BULLET HEADER, EARLY BATH (sent off),
+MATCH BALL (one player, three in the match), FROM THE FLAG (a goal within **5 seconds** of the
+team's own corner being taken, before any other stoppage), DOUBLE FIGURES (the team's score reaches
+10 in one match), LAST GASP (a goal with the clock at 89 or 90, not in extra time), EXTRA TIME HERO
+(a goal after minute 90 or once extra time has started), KEEP BALL (75% of the ball at the final
+whistle, as the statistics count it: `ModApi_Possession`), DEAD BALL SPECIALIST (as FROM THE FLAG,
+a free kick), COOL FROM THE SPOT (a penalty in the match, not the shoot-out), IN THE BOOK (a
+yellow card; cards: a player of the player's own team). Match only: no career milestones.
 
 **What counts:** only what a team the player controls does, **at that moment**
 (`ModApi_TeamControl`: the computer's team, or one F1 AUTOPLAY has taken, never counts), in an

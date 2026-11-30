@@ -54,18 +54,18 @@ static const struct {
     const char *name;       /* the screens' (at most 27: the list's row) */
     const char *how;        /* the list's second line (at most 32) */
 } kAch[kCount] = {
-    [A_FIRST_GOAL] = { "first-goal",    "SCORE FIRST GOAL",     "SCORE YOUR FIRST GOAL" },
-    [A_HEADER]     = { "header",        "SCORE HEADER",         "SCORE WITH A HEADER" },
-    [A_SENT_OFF]   = { "sent-off",      "GET RED CARD",         "GET SENT OFF IN A MATCH" },
-    [A_HAT_TRICK]  = { "hat-trick",     "SCORE HAT TRICK",      "ONE PLAYER SCORES 3 IN A MATCH" },
-    [A_CORNER]     = { "corner",        "SCORE FROM CORNER",    "SCORE WITHIN 5 SECS OF CORNER" },
-    [A_TEN_GOALS]  = { "ten-goals",     "SCORE 10 GOALS",       "SCORE 10+ GOALS IN ONE MATCH" },
-    [A_MINUTE_90]  = { "minute-90",     "SCORE IN 90TH MINUTE", "SCORE A GOAL IN THE 90TH MINUTE" },
-    [A_EXTRA_TIME] = { "extra-time",    "SCORE IN EXTRA TIME",  "SCORE A GOAL IN EXTRA TIME" },
-    [A_POSSESSION] = { "possession-75", "DOMINATE POSSESSION",  "75% POSSESSION IN ONE MATCH" },
-    [A_FREE_KICK]  = { "free-kick",     "SCORE FROM FREE KICK", "SCORE WITHIN 5 SECS OF FREE KICK" },
-    [A_PENALTY]    = { "penalty",       "SCORE PENALTY",        "SCORE A PENALTY IN A MATCH" },
-    [A_BOOKED]     = { "booked",        "GET YELLOW CARD",      "GET A YELLOW CARD" },
+    [A_FIRST_GOAL] = { "first-goal",    "OFF THE MARK",         "SCORE YOUR FIRST GOAL" },
+    [A_HEADER]     = { "header",        "BULLET HEADER",        "SCORE WITH A HEADER" },
+    [A_SENT_OFF]   = { "sent-off",      "EARLY BATH",           "GET SENT OFF IN A MATCH" },
+    [A_HAT_TRICK]  = { "hat-trick",     "MATCH BALL",           "ONE PLAYER SCORES 3 IN A MATCH" },
+    [A_CORNER]     = { "corner",        "FROM THE FLAG",        "SCORE WITHIN 5 SECS OF A CORNER" },
+    [A_TEN_GOALS]  = { "ten-goals",     "DOUBLE FIGURES",       "SCORE 10 GOALS IN ONE MATCH" },
+    [A_MINUTE_90]  = { "minute-90",     "LAST GASP",            "SCORE IN THE 90TH MINUTE" },
+    [A_EXTRA_TIME] = { "extra-time",    "EXTRA TIME HERO",      "SCORE A GOAL IN EXTRA TIME" },
+    [A_POSSESSION] = { "possession-75", "KEEP BALL",            "HAVE 75% OF THE BALL IN A MATCH" },
+    [A_FREE_KICK]  = { "free-kick",     "DEAD BALL SPECIALIST", "SCORE WITHIN 5 SECS OF FREE KICK" },
+    [A_PENALTY]    = { "penalty",       "COOL FROM THE SPOT",   "SCORE A PENALTY IN A MATCH" },
+    [A_BOOKED]     = { "booked",        "IN THE BOOK",          "GET A YELLOW CARD" },
 };
 
 enum { kSetPieceSeconds = 5, kTenGoals = 10, kPossessionPct = 75, kMinute90 = 89 };
