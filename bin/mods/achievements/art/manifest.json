@@ -1,0 +1,249 @@
+{
+ "about": "Graphics for the SWOS achievements mod. All images are indexed (palette) PNGs using ONE shared 16-colour Amiga palette (palette.json). Same images are in iff/ as 4-bitplane uncompressed IFF ILBM. Colour index 0 = background / transparent. Screen = 320x256 PAL lowres. Coordinates are in pixels from top-left of the 320x256 screen.",
+ "palette": "palette.json",
+ "files": {
+  "icons/<id>.png": "32x32 badge, unlocked. Index 0 transparent.",
+  "icons/<id>_locked.png": "32x32 badge, locked (greyed). Index 0 transparent.",
+  "icons/icon_sheet_320x256.png": "All unlocked icons, 32x32 cells, 10 per row, in achievements order (sheet_xy).",
+  "icons/icon_sheet_locked_320x256.png": "Same layout, locked versions.",
+  "screens/achievements_list_example_pageN_320x256.png": "APPROVED TEMPLATE, finished example pages (mix of unlocked/locked for preview). Reference for what the final screens must look like.",
+  "screens/achievements_list_background_320x256.png": "Empty list screen: background, title bar, column headers, NEXT PAGE and EXIT buttons. Draw rows, count and page text on top.",
+  "components/row_unlocked_304x34.png": "One list row without icon/text (includes DONE). Place at x=8, y=36+36*slot (slot 0-4). Index 0 = TRANSPARENT (gaps between boxes show the background watermark).",
+  "components/row_locked_304x34.png": "Locked row without icon/text (includes LOCKED). Same placement. Index 0 = TRANSPARENT.",
+  "components/button_achievements_*_150x13.png": "Main menu button (normal = purple, selected = blue/gold). Mockup position x=162, y=212.",
+  "screens/main_menu_mockup_320x256.png": "Mockup only: where the ACHIEVEMENTS button sits in the main menu."
+ },
+ "achievements": [
+  {
+   "id": "first_goal",
+   "name": "SCORE FIRST GOAL",
+   "description": "SCORE YOUR FIRST GOAL",
+   "icon": "icons/first_goal.png",
+   "icon_locked": "icons/first_goal_locked.png",
+   "sheet_index": 0,
+   "sheet_xy": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "header",
+   "name": "SCORE HEADER",
+   "description": "SCORE WITH A HEADER",
+   "icon": "icons/header.png",
+   "icon_locked": "icons/header_locked.png",
+   "sheet_index": 1,
+   "sheet_xy": [
+    32,
+    0
+   ]
+  },
+  {
+   "id": "red_card",
+   "name": "GET RED CARD",
+   "description": "GET SENT OFF IN A MATCH",
+   "icon": "icons/red_card.png",
+   "icon_locked": "icons/red_card_locked.png",
+   "sheet_index": 2,
+   "sheet_xy": [
+    64,
+    0
+   ]
+  },
+  {
+   "id": "hat_trick",
+   "name": "SCORE HAT TRICK",
+   "description": "3 GOALS IN ONE MATCH",
+   "icon": "icons/hat_trick.png",
+   "icon_locked": "icons/hat_trick_locked.png",
+   "sheet_index": 3,
+   "sheet_xy": [
+    96,
+    0
+   ]
+  },
+  {
+   "id": "corner",
+   "name": "SCORE FROM CORNER",
+   "description": "SCORE FROM A CORNER KICK",
+   "icon": "icons/corner.png",
+   "icon_locked": "icons/corner_locked.png",
+   "sheet_index": 4,
+   "sheet_xy": [
+    128,
+    0
+   ]
+  },
+  {
+   "id": "ten_goals",
+   "name": "SCORE 10 GOALS",
+   "description": "SCORE 10+ GOALS IN ONE MATCH",
+   "icon": "icons/ten_goals.png",
+   "icon_locked": "icons/ten_goals_locked.png",
+   "sheet_index": 5,
+   "sheet_xy": [
+    160,
+    0
+   ]
+  },
+  {
+   "id": "goal_90th_minute",
+   "name": "SCORE IN 90TH MINUTE",
+   "description": "SCORE A GOAL IN THE 90TH MINUTE",
+   "icon": "icons/goal_90th_minute.png",
+   "icon_locked": "icons/goal_90th_minute_locked.png",
+   "sheet_index": 6,
+   "sheet_xy": [
+    192,
+    0
+   ]
+  },
+  {
+   "id": "extra_time_goal",
+   "name": "SCORE IN EXTRA TIME",
+   "description": "SCORE A GOAL IN EXTRA TIME",
+   "icon": "icons/extra_time_goal.png",
+   "icon_locked": "icons/extra_time_goal_locked.png",
+   "sheet_index": 7,
+   "sheet_xy": [
+    224,
+    0
+   ]
+  },
+  {
+   "id": "possession_75",
+   "name": "DOMINATE POSSESSION",
+   "description": "75% POSSESSION IN ONE MATCH",
+   "icon": "icons/possession_75.png",
+   "icon_locked": "icons/possession_75_locked.png",
+   "sheet_index": 8,
+   "sheet_xy": [
+    256,
+    0
+   ]
+  },
+  {
+   "id": "free_kick",
+   "name": "FREE KICK",
+   "description": "SCORE WITHIN 5 SECS OF FREE KICK",
+   "icon": "icons/free_kick.png",
+   "icon_locked": "icons/free_kick_locked.png",
+   "sheet_index": 9,
+   "sheet_xy": [
+    288,
+    0
+   ]
+  },
+  {
+   "id": "penalty",
+   "name": "PENALTY",
+   "description": "SCORE A PENALTY",
+   "icon": "icons/penalty.png",
+   "icon_locked": "icons/penalty_locked.png",
+   "sheet_index": 10,
+   "sheet_xy": [
+    0,
+    32
+   ]
+  },
+  {
+   "id": "booked",
+   "name": "BOOKED",
+   "description": "GET A YELLOW CARD",
+   "icon": "icons/booked.png",
+   "icon_locked": "icons/booked_locked.png",
+   "sheet_index": 11,
+   "sheet_xy": [
+    32,
+    32
+   ]
+  }
+ ],
+ "font": {
+  "file": "font/font_5x7_sheet.png",
+  "chars_in_order": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 !%'+-./:",
+  "cell": [
+   8,
+   9
+  ],
+  "cells_per_row": 16,
+  "glyph_size": [
+   5,
+   7
+  ],
+  "normal_section_y": 0,
+  "bold_section_y": 27,
+  "bold_glyph_width": 6,
+  "advance_normal": 6,
+  "advance_bold": 7,
+  "drawn_in_colour": 2,
+  "shadow": "draw text first in colour 1 at +1,+1, then real colour at 0,0"
+ },
+ "layout_list_screen": {
+  "rows_per_page": 5,
+  "row_x": 8,
+  "row_first_y": 36,
+  "row_step_y": 36,
+  "row_size": [
+   304,
+   34
+  ],
+  "in_row": {
+   "icon": [
+    1,
+    1
+   ],
+   "name_text": {
+    "xy": [
+     40,
+     4
+    ],
+    "bold": true,
+    "colour_unlocked": 2,
+    "colour_locked": 4,
+    "max_chars": 27
+   },
+   "description_text": {
+    "xy": [
+     40,
+     22
+    ],
+    "bold": false,
+    "colour_unlocked": 2,
+    "colour_locked": 3,
+    "max_chars": 32
+   }
+  },
+  "unlocked_count_text": {
+   "xy": [
+    10,
+    222
+   ],
+   "bold": true,
+   "colour": 2,
+   "format": "UNLOCKED n/total"
+  },
+  "page_text": {
+   "xy": [
+    10,
+    240
+   ],
+   "bold": false,
+   "colour": 3,
+   "format": "PAGE n/m"
+  },
+  "next_page_button": [
+   162,
+   236,
+   233,
+   250
+  ],
+  "exit_button": [
+   238,
+   236,
+   311,
+   250
+  ],
+  "note": "If only one page, hide NEXT PAGE (cover with background) and page text."
+ }
+}

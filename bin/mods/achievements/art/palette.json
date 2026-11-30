@@ -1,0 +1,162 @@
+[
+ {
+  "index": 0,
+  "amiga": "$0103",
+  "rgb": [
+   17,
+   0,
+   51
+  ],
+  "role": "background/transparent"
+ },
+ {
+  "index": 1,
+  "amiga": "$0000",
+  "rgb": [
+   0,
+   0,
+   0
+  ],
+  "role": "black outline/text shadow"
+ },
+ {
+  "index": 2,
+  "amiga": "$0EEE",
+  "rgb": [
+   238,
+   238,
+   238
+  ],
+  "role": "white text"
+ },
+ {
+  "index": 3,
+  "amiga": "$0AAB",
+  "rgb": [
+   170,
+   170,
+   187
+  ],
+  "role": "light grey"
+ },
+ {
+  "index": 4,
+  "amiga": "$0667",
+  "rgb": [
+   102,
+   102,
+   119
+  ],
+  "role": "mid grey cells"
+ },
+ {
+  "index": 5,
+  "amiga": "$0214",
+  "rgb": [
+   34,
+   17,
+   68
+  ],
+  "role": "dark purple / locked fill"
+ },
+ {
+  "index": 6,
+  "amiga": "$0548",
+  "rgb": [
+   85,
+   68,
+   136
+  ],
+  "role": "purple border"
+ },
+ {
+  "index": 7,
+  "amiga": "$0A12",
+  "rgb": [
+   170,
+   17,
+   34
+  ],
+  "role": "red name bar"
+ },
+ {
+  "index": 8,
+  "amiga": "$0512",
+  "rgb": [
+   85,
+   17,
+   34
+  ],
+  "role": "dark red button"
+ },
+ {
+  "index": 9,
+  "amiga": "$03A2",
+  "rgb": [
+   51,
+   170,
+   34
+  ],
+  "role": "green"
+ },
+ {
+  "index": 10,
+  "amiga": "$0161",
+  "rgb": [
+   17,
+   102,
+   17
+  ],
+  "role": "dark green"
+ },
+ {
+  "index": 11,
+  "amiga": "$0B52",
+  "rgb": [
+   187,
+   85,
+   34
+  ],
+  "role": "orange header"
+ },
+ {
+  "index": 12,
+  "amiga": "$0FC0",
+  "rgb": [
+   255,
+   204,
+   0
+  ],
+  "role": "gold"
+ },
+ {
+  "index": 13,
+  "amiga": "$0FB8",
+  "rgb": [
+   255,
+   187,
+   136
+  ],
+  "role": "skin"
+ },
+ {
+  "index": 14,
+  "amiga": "$001D",
+  "rgb": [
+   0,
+   17,
+   221
+  ],
+  "role": "blue selected"
+ },
+ {
+  "index": 15,
+  "amiga": "$0631",
+  "rgb": [
+   102,
+   51,
+   17
+  ],
+  "role": "brown"
+ }
+]

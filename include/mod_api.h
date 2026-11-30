@@ -937,6 +937,9 @@ uint32_t ModApi_Ticks(void);            /* real time, ms: for what a mod animate
 /* ---- the match ---- */
 int32_t  ModApi_PitchType(void);        /* 0 frozen, 1 muddy, 2 wet, 3 soft, 4 normal, 5 dry, 6 hard */
 int32_t  ModApi_MatchMinute(void);      /* the clock's minute, 0.. (120 in extra time) */
+/* A team's (0 / 1, as the match events number them) share of the ball so far, 0..100, as the
+ * statistics screen's POSSESSION counts it; -1 outside a match or before anyone has had it. */
+int32_t  ModApi_Possession(int32_t side);
 
 /* The match's two teams as the banner names them (0 the left name, team 1; 1 the right): the name,
  * and the number the team has in its file -- country (the team file: a club's country; 80-85 the
@@ -1006,6 +1009,19 @@ void     ModApi_DrawText(int32_t x, int32_t y, int32_t colour, const char *text,
 int32_t  ModApi_TextWidth(const char *text, int32_t small);
 int32_t  ModApi_MenuTickerEntry(void);
 void     ModApi_RestoreMenuBackground(int32_t x, int32_t y, int32_t w, int32_t h);
+/* A screen of the mod's own painted into the menus' BACKDROP -- what every redraw of a menu starts
+ * from, the entries drawn over it -- so it costs nothing a frame (the Amiga's menus are not
+ * redrawn each frame). Begin, before showing the mod's menu: keeps the backdrop, and lends `count`
+ * palette colours from `first` (16..255; rgb12 $0RGB each) -- 1 lent, 0 not (the Amiga without
+ * AGA: draw in the menus' 16 colours then), -1 failed. Pixels: a w x h block of palette indices
+ * (0xFF clear: the backdrop as Begin kept it, so a screen painted again leaves nothing behind) at x, y of the 336 x 272 menu screen, where ModApi_MenuEntryRect places entries (a
+ * JSON entry's "coords" are 24, 36 less: the unpacker adds them; the wide screen's margin and the
+ * AGA foreground's shift are added here); call it again to change
+ * the screen, then have the menu redrawn. End, when the menu is left: the backdrop and the colours
+ * given back. Both targets. */
+int32_t  ModApi_MenuBackdropBegin(int32_t first, int32_t count, const uint16_t *rgb12);
+void     ModApi_MenuBackdropPixels(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t *idx);
+void     ModApi_MenuBackdropEnd(void);
 /* The game's text as a picture (to draw with gfx.h -- a ticker that glides at the window's
  * resolution): R, G, B, A bytes, clear where the text is not, *w its width x *h 12 rows, the
  * text's top at row 2 (where ModApi_DrawText's y would be). 0 when it does not fit `cap` bytes.

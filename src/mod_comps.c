@@ -461,6 +461,138 @@ void ModApi_RestoreMenuBackground(int32_t x, int32_t y, int32_t w, int32_t h)
     }
 }
 
+/* ---- a mod's screen painted into the menus' backdrop (ModApi_MenuBackdropBegin) ----
+ * The backdrop is what every redraw of a menu starts from (BlitterCopyPanelToScreen2 copies it to
+ * the frame, then the entries are drawn): the PC's 8bpp frame, the Amiga's interleaved bitplanes --
+ * where, on AGA, the menu's foreground sits 16 px right of the backdrop's left (DrawMenu's
+ * AGA_MENU_FG_SHIFT_BYTES), so a menu x is backdrop x + 16 there. Begin keeps the backdrop and the
+ * lent colours, End puts both back. */
+extern uint16_t _menuPalette[];
+extern void     WriteCopperPalette(const uint16_t *palette);
+static uint8_t *s_keptBackdrop;
+static uint16_t s_keptColours[256];
+static int32_t  s_lentFirst, s_lentCount;
+
+#if defined(AGA) && !defined(SWOS_SDL_BUILD)
+enum { kBackdropFgShiftPx = 16 };
+#else
+enum { kBackdropFgShiftPx = 0 };
+#endif
+
+int32_t ModApi_MenuBackdropBegin(int32_t first, int32_t count, const uint16_t *rgb12)
+{
+    extern uint8_t _frontbufferMaskBuffer[];
+    if (s_keptBackdrop)
+        ModApi_MenuBackdropEnd();
+    s_keptBackdrop = (uint8_t *)malloc(FRONTBUFFER_SIZE_TOTAL_BYTES);
+    if (!s_keptBackdrop)
+        return -1;
+    memcpy(s_keptBackdrop, _frontbufferMaskBuffer, FRONTBUFFER_SIZE_TOTAL_BYTES);
+    s_lentFirst = s_lentCount = 0;
+#if defined(SWOS_SDL_BUILD) || defined(AGA)
+    if (rgb12 && count > 0 && first >= 16 && first + count <= 256) {   /* (0..15: the menus' own) */
+        for (int32_t i = 0; i < count; i++) {
+            s_keptColours[i] = _menuPalette[first + i];
+            _menuPalette[first + i] = rgb12[i];
+        }
+        s_lentFirst = first;
+        s_lentCount = count;
+        WriteCopperPalette(_menuPalette);
+        return 1;
+    }
+#else
+    (void)first; (void)count; (void)rgb12;      /* (OCS: the menus' 16 colours are all there are) */
+#endif
+    return 0;
+}
+
+void ModApi_MenuBackdropPixels(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t *idx)
+{
+    extern uint8_t _frontbufferMaskBuffer[];
+    if (!s_keptBackdrop || !idx || w <= 0 || h <= 0)
+        return;
+    const int32_t stride = w;
+#ifdef SWOS_SDL_BUILD
+    x += WIDE_MARGIN;
+#else
+    x += kBackdropFgShiftPx;
+#endif
+    for (int32_t j = 0; j < h; j++) {
+        const int32_t py = y + j;
+        if (py < 0 || py >= SCREEN_HEIGHT)
+            continue;
+        const uint8_t *src = idx + (size_t)j * (size_t)stride;
+#ifdef SWOS_SDL_BUILD
+        const size_t at = (size_t)py * FRONTBUFFER_ROW_STRIDE_BYTES;
+        uint8_t *row = _frontbufferMaskBuffer + at;
+        const uint8_t *kept = s_keptBackdrop + at;
+        for (int32_t i = 0; i < w; i++) {
+            const int32_t px = x + i;
+            if (px >= 0 && px < _screen_width)
+                row[px] = src[i] != 0xFF ? src[i] : kept[px];
+        }
+#else
+        /* a row is NUM_PLANES plane rows of PLANE_STRIDE bytes, 8 pixels a byte, bit 7 the left */
+        uint8_t *row = _frontbufferMaskBuffer + (size_t)py * ROW_STRIDE_BYTES;
+        const uint8_t *kept = s_keptBackdrop + (size_t)py * ROW_STRIDE_BYTES;
+        int32_t i = 0;
+        while (i < w) {
+            const int32_t px = x + i;
+            if (px < 0) { i++; continue; }
+            if (px >= PLANE_STRIDE * 8)
+                break;
+            if ((px & 7) == 0 && i + 8 <= w && px + 8 <= PLANE_STRIDE * 8) {
+                /* a whole byte of each plane: the 8 pixels' bits gathered at once */
+                uint8_t planes[NUM_PLANES] = { 0 }, keep = 0;
+                for (int32_t b = 0; b < 8; b++) {
+                    const uint8_t v = src[i + b], bit = (uint8_t)(0x80 >> b);
+                    if (v == 0xFF) { keep |= bit; continue; }
+                    for (int32_t p = 0; p < NUM_PLANES; p++)
+                        if (v & (1 << p))
+                            planes[p] |= bit;
+                }
+                uint8_t *q = row + (px >> 3);
+                const uint8_t *k = kept + (px >> 3);
+                for (int32_t p = 0; p < NUM_PLANES; p++, q += PLANE_STRIDE, k += PLANE_STRIDE)
+                    *q = (uint8_t)((*k & keep) | planes[p]);
+                i += 8;
+                continue;
+            }
+            {
+                const uint8_t bit = (uint8_t)(0x80 >> (px & 7));
+                uint8_t *q = row + (px >> 3);
+                const uint8_t *k = kept + (px >> 3);
+                for (int32_t p = 0; p < NUM_PLANES; p++, q += PLANE_STRIDE, k += PLANE_STRIDE) {
+                    const int32_t on = src[i] != 0xFF ? (src[i] & (1 << p)) != 0 : (*k & bit) != 0;
+                    *q = (uint8_t)(on ? (*q | bit) : (*q & ~bit));
+                }
+            }
+            i++;
+        }
+#endif
+    }
+}
+
+void ModApi_MenuBackdropEnd(void)
+{
+    extern uint8_t _frontbufferMaskBuffer[];
+    if (!s_keptBackdrop)
+        return;
+    memcpy(_frontbufferMaskBuffer, s_keptBackdrop, FRONTBUFFER_SIZE_TOTAL_BYTES);
+    free(s_keptBackdrop);
+    s_keptBackdrop = NULL;
+    /* the screen too, before the colours go back: the mod's screen is still on it, and with its
+     * colours returned it would show for a frame in the menus' own (the Amiga shows a palette
+     * change at once). The backdrop never uses the lent ones, so it looks right either way. */
+    BlitterCopyPanelToScreen2();
+    if (s_lentCount) {
+        for (int32_t i = 0; i < s_lentCount; i++)
+            _menuPalette[s_lentFirst + i] = s_keptColours[i];
+        WriteCopperPalette(_menuPalette);
+        s_lentCount = 0;
+    }
+}
+
 /* ---- the menu being shown ---- */
 
 int32_t ModApi_MenuCurrentEntry(void)

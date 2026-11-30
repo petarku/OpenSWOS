@@ -82,6 +82,27 @@ int32_t ModApi_MatchMinute(void)
     return t[1] * 100 + t[2] * 10 + t[3];
 }
 
+int32_t ModApi_Possession(int32_t side)
+{
+    /* the statistics' count of frames each team had the ball (statistics.c); by the team's number,
+     * as the match numbers them (the two swap ends at half time, their statistics go with them) */
+    extern TeamGeneralInfo _topTeamData, _bottomTeamData;
+    const TeamStatisticsData *mine = NULL, *theirs = NULL;
+    if (side < 0 || side > 1)
+        return -1;
+    if (_topTeamData.teamNumber == side + 1) {
+        mine = _topTeamData.teamStatsPtr;
+        theirs = _bottomTeamData.teamStatsPtr;
+    } else if (_bottomTeamData.teamNumber == side + 1) {
+        mine = _bottomTeamData.teamStatsPtr;
+        theirs = _topTeamData.teamStatsPtr;
+    }
+    if (!mine || !theirs)
+        return -1;
+    const uint32_t a = (uint16_t)mine->ballPossession, total = a + (uint16_t)theirs->ballPossession;
+    return total ? (int32_t)(a * 100u / total) : -1;
+}
+
 int32_t ModApi_MatchPlayerName(int32_t side, int32_t slot, char *out, int32_t cap)
 {
     /* (by the team's number, as the match numbers them: the two swap ends at half time) */

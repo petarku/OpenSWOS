@@ -1652,10 +1652,14 @@ by reading, not yet in a played career.
 ## 38. Achievements: the achievements mod (2026-11-29)
 
 Things done in a match, each unlocked once and kept (`src/mod_achievements.c`, canonical,
-`bin/mods/achievements`, on by default, both targets): FIRST GOAL, HEADER, HAT-TRICK (one player,
-three in the match), CORNER and FREE KICK (a goal within **5 seconds** of the team's own corner /
-free kick being taken, before any other stoppage), PENALTY (in the match, not the shoot-out),
-BOOKED and SENT OFF (a player of the player's own team). Match only: no career milestones.
+`bin/mods/achievements`, on by default, both targets), twelve, in the art pack's order: SCORE FIRST
+GOAL, SCORE HEADER, GET RED CARD, SCORE HAT TRICK (one player, three in the match), SCORE FROM
+CORNER, SCORE 10 GOALS (the team's score reaches 10 in one match), SCORE IN 90TH MINUTE (a goal with
+the clock at 89 or 90, not in extra time), SCORE IN EXTRA TIME, DOMINATE POSSESSION (75% of the
+ball at the final whistle, as the statistics count it: `ModApi_Possession`), SCORE FROM FREE KICK
+(corner and free kick: a goal within **5 seconds** of the team's own kick being taken, before any
+other stoppage), SCORE PENALTY (in the match, not the shoot-out), GET YELLOW CARD (cards: a player
+of the player's own team). Match only: no career milestones.
 
 **What counts:** only what a team the player controls does, **at that moment**
 (`ModApi_TeamControl`: the computer's team, or one F1 AUTOPLAY has taken, never counts), in an
@@ -1670,7 +1674,32 @@ AUTO-PLAY's way). After the match, back in the menus, a box for each one unlocke
 dialog on the PC, the game's error box on the Amiga. The list: **EDIT -> ACHIEVEMENTS** (SWOS
 United's menus2020 EDIT / EXTRAS screen: its hidden LATEST NEWS entry becomes the row while the mod
 offers its `achievements` service -- methods `available` and `open`; on the Amiga the third row
-under EDIT TACTICS), every one DONE or NOT YET, the help line how to get the one the cursor is on.
+under EDIT TACTICS).
+
+**The list** is the art pack's screen (`bin/mods/achievements/art/`: indexed PNGs in ONE 16-colour
+palette, `manifest.json` its layout and 5x7 font, the three example pages): five a page, each row
+its badge (unlocked or greyed), name, how, DONE / LOCKED; UNLOCKED n/12 and PAGE n/3 at the
+bottom; PREV PAGE and NEXT PAGE (both wrap) and EXIT. PREV PAGE is not in the pack: the code draws
+NEXT PAGE's button again (frame colour 9, fill 10, bold white text 5, 4 in), 4 px left of it. The
+pack's background is SEE-THROUGH where it is colour 0 and where its ball watermark is (colour 5):
+the game's own menu backdrop shows round the rows, as on every other menu. `scripts/make_achievements_art.py` compiles the art into
+`src/achievements_art.inc` (run-length bytes: 17 KB, not the 63 KB of the pixels -- the Amiga's
+room) and FAILS unless the three example pages, drawn from the parts as the game draws them, equal
+the pack's pixel for pixel. The game draws the page (the pack's 320 x 256 in the middle of the
+336 x 272 menu) into the **menus' backdrop** -- what every redraw of a menu starts from -- so the
+Amiga draws nothing a frame; the menu's only entries are its two buttons, over the painted ones,
+and the game draws the cursor's frame. It is drawn in the MENUS' OWN 16 colours (SWOS2.s
+menuPalette): each of the pack's is one of them, chosen by eye (`kAchMenuColour`, listed in the
+.inc), so no palette changes -- the same on every Amiga, and nothing to flash when the list is left.
+(It lent palette entries for the pack's exact colours at first; the menus' own were nicer and
+simpler. The Amiga's backdrop uses 0 and 33..62.) New art for it: the pack's palette may stay its
+own, but each colour must have a menus' colour to become -- $001 $AAB $FFF $102 $621 $A40 $F71
+$667 $204 $445 $F00 $00F $702 $88F $380 $FF0. New engine calls for it: `ModApi_MenuBackdropBegin` (keeps the backdrop; can lend
+colours, which this mod does not), `ModApi_MenuBackdropPixels` (palette indices into the backdrop, 0xFF the backdrop as kept --
+so a page painted again leaves nothing of the last: the PC's 8bpp frame
+or the Amiga's interleaved planes, the AGA foreground's 16 px shift and the wide margin added),
+`ModApi_MenuBackdropEnd` (both given back). A JSON entry's coords are the screen's less 24, 36
+(the unpacker adds them).
 
 **Engine pieces (both targets, reading the match, never writing it):**
 - `ModApi_LastSetPiece`: the last corner or free kick TAKEN -- kind, team, frame. `mod_match.c`
@@ -1678,12 +1707,12 @@ under EDIT TACTICS), every one DONE or NOT YET, the help line how to get the one
   `_lastTeamPlayedBeforeBreak` who takes it (game_timers.c sets both as it stops the game); when
   play resumes that is the kick taken. Any new stoppage forgets it. A free kick is any of
   `ST_FREE_KICK_*` and `ST_FOUL`.
-- `ModApi_TrainingMatch`.
+- `ModApi_TrainingMatch`, `ModApi_Possession` (a team's share of the ball, 0..100).
 - `ModDef.matchLeft` (`ModHooks_MatchLeft`): back from any match the player played, at the end of
   `InitializeInGameTeamsAndStartGame` after `PrepareMenuForFadeIn` -- a mod may show a box there.
   Not after the arcade cabinet's.
 
-**Saves**, by each achievement's id (never renamed; a new one goes at the end of `kAch`): the PC's
+**Saves**, by each achievement's id (never renamed; the file's order does not matter): the PC's
 `mods/achievements/achievements.json` (`"format": "openswos-achievements"`, `"unlocked": [ids]`),
 the Amiga's `save/achievements_ACHIEVE.BIN` ("OSWACHV", version 1, a count byte, each id in 16
 bytes).
@@ -1692,7 +1721,8 @@ bytes).
 of its own so the player's file is never touched): up to n matches of random national teams -- the
 computer's teams count in the test -- until all are unlocked, in turn from a kick-off, a corner, a
 penalty and a free kick by the box (`ModMatchSetup.restart`); every other one team 0 is player 1's
-(fire tapped every second, so its restarts are taken), every third one a card is a red. Every goal
+(fire tapped every second, so its restarts are taken), every third one a card is a red, every fifth
+one plays extra time on a draw. Every goal
 is logged with the last set piece and how many frames before it was taken; ACHIEVEMENTS TEST PASS /
 FAIL and what is missing. The original books only a team with a human controller, and one nobody
 controls never fouls, so BOOKED and SENT OFF need the tweaks built (`make SWOS_TWEAKS=1`) and
@@ -1700,6 +1730,18 @@ controls never fouls, so BOOKED and SENT OFF need the tweaks built (`make SWOS_T
 the PC (CORNER at 4.4 s, FREE KICK at 3.2 s; goals 196 frames after the OTHER team's free kick and
 28 s after one's own not counted), and on the Amiga (FS-UAE) the EDIT row, the list, the blinking
 message, the box after the match and `ACHIEVE.BIN` read back as DONE.
+
+`SWOS_ACHIEVEMENTS_TEST_LIST=<page>` with `SWOS_ACHIEVEMENTS_TEST_DONE=<bits>` shows the list from
+that page, turning a page every 40 frames, then quits -- with `SWOS_SCREENSHOT_INTERVAL` /
+`SWOS_SCREENSHOT_DIR` to look at it. Proved 2026-11-30: the PC's pages equal the pack's examples but
+for our texts and the cursor's frame; the Amiga's (its frame read through gdb, AGA planes and the
+lent palette) equal the PC's pixel for pixel but for the cursor's frame.
+
+**The FS-UAE harness and this build:** with the art in, the harness's `up` timed out at "running to
+the menu anchor" (a foreground `continue` whose stop its `waitstop` never saw) although the game
+reaches `MenuInputInjectPoint` -- a `continue &` then polling `health` until stopped brings it up
+(do not send `interrupt` to a target already stopped: the stray stop reply garbles every read
+after it). Not understood yet; the game itself runs.
 
 **Fixed on the way:** a `ModApi_PressFire` press still held at the final whistle held fire into
 the next mod match, whose wait for fire to be let go (`InitGameSaveTeams`) never ended: the press
