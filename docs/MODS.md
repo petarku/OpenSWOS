@@ -1737,12 +1737,6 @@ that page, turning a page every 40 frames, then quits -- with `SWOS_SCREENSHOT_I
 for our texts and the cursor's frame; the Amiga's (its frame read through gdb, AGA planes and the
 lent palette) equal the PC's pixel for pixel but for the cursor's frame.
 
-**The FS-UAE harness and this build:** with the art in, the harness's `up` timed out at "running to
-the menu anchor" (a foreground `continue` whose stop its `waitstop` never saw) although the game
-reaches `MenuInputInjectPoint` -- a `continue &` then polling `health` until stopped brings it up
-(do not send `interrupt` to a target already stopped: the stray stop reply garbles every read
-after it). Not understood yet; the game itself runs.
-
 **Fixed on the way:** a `ModApi_PressFire` press still held at the final whistle held fire into
 the next mod match, whose wait for fire to be let go (`InitGameSaveTeams`) never ended: the press
 now ends with its match (`ModMatch_Ended`).
