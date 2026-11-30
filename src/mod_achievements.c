@@ -24,9 +24,11 @@
  * Kept in the save folder, by each achievement's id (an id is never renamed; the list's order is
  * the pack's, the file's does not matter):
  *   the PC     mods/achievements/achievements.json
- *              { "format": "openswos-achievements", "version": 1, "unlocked": [ "header", ... ] }
+ *              { "format": "openswos-achievements", "version": 1, "unlocked": [ "header", ... ],
+ *                "new": [ ... ] }   -- new: unlocked since the list was last seen (NEW in it)
  *   the Amiga  save/achievements_ACHIEVE.BIN (no JSON there, docs/DATA_BSON.md): "OSWACHV", a
- *              version byte (1), a count byte, then each unlocked one's id in 16 bytes, 0-padded.
+ *              version byte (1), a count byte, then each unlocked one's id in 16 bytes, 0-padded;
+ *              then a count byte and the NEW ones' ids the same way (an older build stops before).
  */
 #include "mod_api.h"
 #ifdef SWOS_SDL_BUILD
@@ -71,6 +73,7 @@ static const struct {
 enum { kSetPieceSeconds = 5, kTenGoals = 10, kPossessionPct = 75, kMinute90 = 89 };
 
 static uint8_t s_done[kCount];          /* unlocked (kept) */
+static uint8_t s_new[kCount];           /* unlocked since the list was last seen (kept): NEW in it */
 static uint8_t s_fresh[kCount];         /* unlocked in the match just played: told after it */
 static int32_t s_read;                  /* the file read */
 static int8_t  s_goals[2][16];          /* this match's goals by each team's players (a hat-trick) */
@@ -106,6 +109,15 @@ static void load(void)
         if (k >= 0)
             s_done[k] = 1;
     }
+    for (int32_t i = 0; i < 64; i++) {     /* (unlocked, not seen in the list yet) */
+        char q[32], id[24];
+        snprintf(q, sizeof q, "$.new[%d]", (int)i);
+        if (mjson_get_string(json, (int)size, q, id, (int)sizeof id) < 0)
+            break;
+        const int32_t k = find(id);
+        if (k >= 0 && s_done[k])
+            s_new[k] = 1;
+    }
     free(json);
 }
 
@@ -116,6 +128,11 @@ static void save(void)
     int32_t written = 0;
     for (int32_t i = 0; i < kCount; i++)
         if (s_done[i])
+            n += snprintf(buf + n, sizeof buf - (size_t)n, "%s\"%s\"", written++ ? ", " : " ", kAch[i].id);
+    n += snprintf(buf + n, sizeof buf - (size_t)n, " ],\n \"new\": [");
+    written = 0;
+    for (int32_t i = 0; i < kCount; i++)
+        if (s_new[i])
             n += snprintf(buf + n, sizeof buf - (size_t)n, "%s\"%s\"", written++ ? ", " : " ", kAch[i].id);
     n += snprintf(buf + n, sizeof buf - (size_t)n, " ]\n}\n");
     if (ModApi_SaveFile(SLUG, "achievements.json", buf, (uint32_t)n) != 0)
@@ -134,22 +151,36 @@ static void load(void)
     p = (const uint8_t *)ModApi_LoadFile(SLUG, "ACHIEVE.BIN", &size);
     if (!p)
         return;
-    if (size >= 9 && memcmp(p, "OSWACHV", 7) == 0 && p[7] == 1)
-        for (uint32_t i = 0; i < p[8] && 9 + (i + 1) * kIdLen <= size; i++) {
+    if (size >= 9 && memcmp(p, "OSWACHV", 7) == 0 && p[7] == 1) {
+        uint32_t at = 9;
+        for (uint32_t i = 0; i < p[8] && at + kIdLen <= size; i++, at += kIdLen) {
             char id[kIdLen + 1];
-            memcpy(id, p + 9 + i * kIdLen, kIdLen);
+            memcpy(id, p + at, kIdLen);
             id[kIdLen] = 0;
             const int32_t k = find(id);
             if (k >= 0)
                 s_done[k] = 1;
         }
+        /* then (a later section: an older build reads up to here) the NEW ones: a count, their ids */
+        if (at < size) {
+            const uint32_t n = p[at++];
+            for (uint32_t i = 0; i < n && at + kIdLen <= size; i++, at += kIdLen) {
+                char id[kIdLen + 1];
+                memcpy(id, p + at, kIdLen);
+                id[kIdLen] = 0;
+                const int32_t k = find(id);
+                if (k >= 0 && s_done[k])
+                    s_new[k] = 1;
+            }
+        }
+    }
     free((void *)p);
 }
 
 static void save(void)
 {
-    static uint8_t buf[9 + kCount * kIdLen];
-    uint32_t count = 0;
+    static uint8_t buf[9 + kCount * kIdLen + 1 + kCount * kIdLen];
+    uint32_t count = 0, fresh = 0, at;
     memset(buf, 0, sizeof buf);
     memcpy(buf, "OSWACHV", 7);
     buf[7] = 1;
@@ -157,7 +188,12 @@ static void save(void)
         if (s_done[i])
             memcpy(buf + 9 + count++ * kIdLen, kAch[i].id, strlen(kAch[i].id));
     buf[8] = (uint8_t)count;
-    if (ModApi_SaveFile(SLUG, "ACHIEVE.BIN", buf, 9 + count * kIdLen) != 0)
+    at = 9 + count * kIdLen;
+    for (int32_t i = 0; i < kCount; i++)
+        if (s_new[i])
+            memcpy(buf + at + 1 + fresh++ * kIdLen, kAch[i].id, strlen(kAch[i].id));
+    buf[at] = (uint8_t)fresh;
+    if (ModApi_SaveFile(SLUG, "ACHIEVE.BIN", buf, at + 1 + fresh * kIdLen) != 0)
         fprintf(stderr, "[achievements] could not save\n");
 }
 #endif
@@ -236,7 +272,7 @@ static void unlock(int32_t k)
     load();
     if (s_done[k])
         return;
-    s_done[k] = s_fresh[k] = 1;
+    s_done[k] = s_fresh[k] = s_new[k] = 1;
     s_flashAt = ModApi_Ticks();
     s_flashing = 1;
     fprintf(stderr, "[achievements] unlocked %s minute %d\n", kAch[k].id, (int)ModApi_MatchMinute());
@@ -363,8 +399,7 @@ enum {
     kMenuW = 336, kMenuH = 272,
     kArtW = 320, kArtH = 256,
     kArtX = (kMenuW - kArtW) / 2, kArtY = (kMenuH - kArtH) / 2,
-    kClear = 16,                        /* a pixel of the page that shows the backdrop */
-    kWatermark = 5,                     /* the pack's background: its ball watermark, see-through too */
+    kClear = 16,                        /* a pixel of the page that shows the backdrop (the art's 0) */
     kPerPage = 5,
     kPages = (kCount + kPerPage - 1) / kPerPage,
     /* manifest.json's layout_list_screen */
@@ -375,8 +410,7 @@ enum {
     kNextX0 = 162, kNextY0 = 236, kNextX1 = 233, kNextY1 = 250,
     /* PREV PAGE (not in the pack): NEXT PAGE's button again, the same gap left of it -- its frame
      * colour 9, its fill 10, its bold white text 5, 4 in from its corner */
-    kPrevX0 = kNextX0 - (kNextX1 - kNextX0 + 1) - 4, kButtonFrame = 9, kButtonFill = 10,
-    kButtonTextDx = 5, kButtonTextDy = 4,
+    kPrevX0 = kNextX0 - (kNextX1 - kNextX0 + 1) - 4, kButtonTextDx = 5, kButtonTextDy = 4,
 };
 enum { M_nextPage = 0, M_exit, M_prevPage };
 
@@ -426,7 +460,7 @@ static void pic_text(int32_t x, int32_t y, const char *s, int32_t max, uint8_t c
             for (int32_t r = 0; r < kArtGlyphH; r++)
                 for (int32_t b = 0; b < 8; b++)
                     if (g[r] & (0x80 >> b))
-                        pic_set(cx + b + d, y + r + d, pass ? colour : 1);
+                        pic_set(cx + b + d, y + r + d, pass ? colour : kArtShadow);
         }
     }
 }
@@ -439,38 +473,47 @@ static void page_paint(void)
         return;
     load();
     memset(s_pic, kClear, (size_t)kMenuW * kMenuH);
-    pic_blit(kArtBackground, kArtW, kArtH, 0, 0, kWatermark); /* (its 0 and its watermark clear: the game's backdrop) */
+    pic_blit(kArtBackground, kArtW, kArtH, 0, 0, -1);      /* (its 0 clear: the game's backdrop) */
+    /* the order: the NEW ones first (so the first page shows them), then the unlocked, then the
+     * locked, each in the pack's order */
+    int32_t order[kCount], n = 0;
+    for (int32_t pass = 0; pass < 3; pass++)
+        for (int32_t k = 0; k < kCount; k++)
+            if ((pass == 0 && s_new[k]) || (pass == 1 && s_done[k] && !s_new[k]) || (pass == 2 && !s_done[k]))
+                order[n++] = k;
     for (int32_t slot = 0; slot < kPerPage; slot++) {
-        const int32_t k = s_page * kPerPage + slot;
-        if (k >= kCount)
+        const int32_t at = s_page * kPerPage + slot;
+        if (at >= kCount)
             break;
-        const int32_t x = kRowX, y = kRowY + kRowStep * slot, on = s_done[k];
-        pic_blit(on ? kArtRowOn : kArtRowOff, kArtRowW, kArtRowH, x, y, -1);
+        const int32_t k = order[at], x = kRowX, y = kRowY + kRowStep * slot, on = s_done[k], fresh = on && s_new[k];
+        pic_blit(fresh ? kArtRowNew : on ? kArtRowOn : kArtRowOff, kArtRowW, kArtRowH, x, y, -1);
         pic_blit(kArtIcons + kArtIconAt[2 * k + (on ? 0 : 1)], kArtIcon, kArtIcon,
                  x + kIconDx, y + kIconDy, -1);
-        pic_text(x + kNameDx, y + kNameDy, kAch[k].name, kNameMax, on ? 2 : 4, 1);
-        pic_text(x + kHowDx, y + kHowDy, kAch[k].how, kHowMax, on ? 2 : 3, 0);
+        pic_text(x + kNameDx, y + kNameDy, kAch[k].name, kNameMax,
+                 fresh ? kArtNameNew : on ? kArtNameOn : kArtNameOff, 1);
+        pic_text(x + kHowDx, y + kHowDy, kAch[k].how, kHowMax, fresh ? kArtHowNew : on ? kArtHowOn : kArtHowOff, 0);
     }
     for (int32_t i = 0; i < kCount; i++)
         done += s_done[i];
     snprintf(line, sizeof line, "UNLOCKED %d/%d", (int)done, (int)kCount);
-    pic_text(kCountX, kCountY, line, 31, 2, 1);
+    pic_text(kCountX, kCountY, line, 31, kArtCountColour, 1);
     if (kPages > 1) {
         snprintf(line, sizeof line, "PAGE %d/%d", (int)s_page + 1, (int)kPages);
-        pic_text(kPageX, kPageY, line, 31, 3, 0);
+        pic_text(kPageX, kPageY, line, 31, kArtPageColour, 0);
         for (int32_t y = kNextY0; y <= kNextY1; y++)
             for (int32_t x = kPrevX0; x <= kPrevX0 + kNextX1 - kNextX0; x++)
                 pic_set(x, y, (uint8_t)(y == kNextY0 || y == kNextY1 || x == kPrevX0 ||
-                                        x == kPrevX0 + kNextX1 - kNextX0 ? kButtonFrame : kButtonFill));
+                                        x == kPrevX0 + kNextX1 - kNextX0 ? kArtButtonFrame : kArtButtonFill));
         pic_text(kPrevX0 + kButtonTextDx, kNextY0 + kButtonTextDy, "PREV PAGE", 31, 2, 1);
     } else {    /* one page: no NEXT PAGE, no page number (the backdrop over the button) */
         for (int32_t y = kNextY0; y <= kNextY1; y++)
             for (int32_t x = kNextX0; x <= kNextX1; x++)
                 pic_set(x, y, kClear);
     }
-    /* the pack's colours as the menus' own (achievements_art.inc: kAchMenuColour) */
-    for (int32_t n = 0; n < kMenuW * kMenuH; n++)
-        s_pic[n] = (uint8_t)(s_pic[n] == kClear ? 0xFF : kAchMenuColour[s_pic[n] & 15]);
+    /* (the art is in the menus' own colours: index n is menu colour n) */
+    for (int32_t i = 0; i < kMenuW * kMenuH; i++)
+        if (s_pic[i] == kClear)
+            s_pic[i] = 0xFF;
     ModApi_MenuBackdropPixels(0, 0, kMenuW, kMenuH, s_pic);
 }
 
@@ -529,6 +572,14 @@ static void list_show(void)
     ModApi_MenuBackdropEnd();
     free(s_pic);
     s_pic = NULL;
+    /* seen: NEW no more (kept, so the next look at the list says so) */
+    int32_t seen = 0;
+    for (int32_t k = 0; k < kCount; k++) {
+        seen |= s_new[k];
+        s_new[k] = 0;
+    }
+    if (seen)
+        save();
 }
 
 /* The "achievements" service: "open" shows the list (menus2020's EDIT -> ACHIEVEMENTS). */
@@ -585,6 +636,10 @@ static void test_menu(void)
         s_read = 1;
         for (int32_t i = 0; i < kCount; i++)
             s_done[i] = (uint8_t)((done >> i) & 1);
+        const char *nb = getenv("SWOS_ACHIEVEMENTS_TEST_NEW");
+        const uint32_t fresh = nb ? (uint32_t)strtoul(nb, NULL, 0) : 0;
+        for (int32_t i = 0; i < kCount; i++)
+            s_new[i] = (uint8_t)(s_done[i] && ((fresh >> i) & 1));
         s_page = (atoi(list) + kPages - 1) % kPages;  /* (list_init paints s_page) */
         s_pic = (uint8_t *)malloc((size_t)kMenuW * kMenuH);
         ModApi_MenuBackdropBegin(0, 0, NULL);

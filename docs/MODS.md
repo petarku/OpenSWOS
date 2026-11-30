@@ -1676,30 +1676,33 @@ United's menus2020 EDIT / EXTRAS screen: its hidden LATEST NEWS entry becomes th
 offers its `achievements` service -- methods `available` and `open`; on the Amiga the third row
 under EDIT TACTICS).
 
-**The list** is the art pack's screen (`bin/mods/achievements/art/`: indexed PNGs in ONE 16-colour
-palette, `manifest.json` its layout and 5x7 font, the three example pages): five a page, each row
-its badge (unlocked or greyed), name, how, DONE / LOCKED; UNLOCKED n/12 and PAGE n/3 at the
-bottom; PREV PAGE and NEXT PAGE (both wrap) and EXIT. PREV PAGE is not in the pack: the code draws
-NEXT PAGE's button again (frame colour 9, fill 10, bold white text 5, 4 in), 4 px left of it. The
-pack's background is SEE-THROUGH where it is colour 0 and where its ball watermark is (colour 5):
-the game's own menu backdrop shows round the rows, as on every other menu. `scripts/make_achievements_art.py` compiles the art into
-`src/achievements_art.inc` (run-length bytes: 17 KB, not the 63 KB of the pixels -- the Amiga's
-room) and FAILS unless the three example pages, drawn from the parts as the game draws them, equal
-the pack's pixel for pixel. The game draws the page (the pack's 320 x 256 in the middle of the
+**The list** is the art pack's screen (`bin/mods/achievements/art/`: indexed PNGs drawn in the
+**menus' own 16 colours, in their order** -- `palette.json`, index n = menu colour n, SWOS2.s
+menuPalette -- colour 0 see-through everywhere; `manifest.json` its layout, row states and 5x7 font;
+the example pages): five a page, each row its badge, name, how and STATUS; UNLOCKED n/12 and PAGE
+n/3 at the bottom; PREV PAGE and NEXT PAGE (both wrap) and EXIT. Three row states: **NEW** (blue
+name bar, orange NEW!: unlocked since the list was last seen), unlocked (DONE) and locked (greyed
+badge, LOCKED); the NEW ones come first, then the unlocked, then the locked, each in the pack's
+order. Leaving the list makes them seen (saved). PREV PAGE is not in the pack: the code draws NEXT
+PAGE's button again in its colours (read off the art), 4 px left of it. The game's own menu
+backdrop shows wherever the art is colour 0. The pack's optional NEW flash (the row part swapped
+twice a second) is not done: on the Amiga it would mean painting the backdrop again twice a
+second. `scripts/make_achievements_art.py` compiles the art into `src/achievements_art.inc`
+(run-length bytes: 17.6 KB, not the 63 KB of the pixels -- the Amiga's room), FAILS unless
+`palette.json` is the menus' palette, and FAILS unless every example page, drawn from the parts as
+the game draws them (which achievement and state each slot shows read off the example), equals the
+pack's pixel for pixel. The game draws the page (the pack's 320 x 256 in the middle of the
 336 x 272 menu) into the **menus' backdrop** -- what every redraw of a menu starts from -- so the
-Amiga draws nothing a frame; the menu's only entries are its two buttons, over the painted ones,
-and the game draws the cursor's frame. It is drawn in the MENUS' OWN 16 colours (SWOS2.s
-menuPalette): each of the pack's is one of them, chosen by eye (`kAchMenuColour`, listed in the
-.inc), so no palette changes -- the same on every Amiga, and nothing to flash when the list is left.
-(It lent palette entries for the pack's exact colours at first; the menus' own were nicer and
-simpler. The Amiga's backdrop uses 0 and 33..62.) New art for it: the pack's palette may stay its
-own, but each colour must have a menus' colour to become -- $001 $AAB $FFF $102 $621 $A40 $F71
-$667 $204 $445 $F00 $00F $702 $88F $380 $FF0. New engine calls for it: `ModApi_MenuBackdropBegin` (keeps the backdrop; can lend
-colours, which this mod does not), `ModApi_MenuBackdropPixels` (palette indices into the backdrop, 0xFF the backdrop as kept --
-so a page painted again leaves nothing of the last: the PC's 8bpp frame
-or the Amiga's interleaved planes, the AGA foreground's 16 px shift and the wide margin added),
-`ModApi_MenuBackdropEnd` (both given back). A JSON entry's coords are the screen's less 24, 36
-(the unpacker adds them).
+Amiga draws nothing a frame; the menu's only entries are its three buttons, over the painted ones,
+and the game draws the cursor's frame. No palette changes: the same on every Amiga, nothing to
+flash when the list is left. (It lent palette entries for an earlier pack's own colours at first;
+the art is now drawn in the menus'. The Amiga's backdrop uses 0 and 33..62.) New engine calls for
+it: `ModApi_MenuBackdropBegin` (keeps the backdrop; can lend colours, which this mod does not),
+`ModApi_MenuBackdropPixels` (palette indices into the backdrop, 0xFF the backdrop as kept -- so a
+page painted again leaves nothing of the last: the PC's 8bpp frame or the Amiga's interleaved
+planes, the AGA foreground's 16 px shift and the wide margin added), `ModApi_MenuBackdropEnd`
+(the backdrop given back, on the screen too before anything else). A JSON entry's coords are the
+screen's less 24, 36 (the unpacker adds them).
 
 **Engine pieces (both targets, reading the match, never writing it):**
 - `ModApi_LastSetPiece`: the last corner or free kick TAKEN -- kind, team, frame. `mod_match.c`
@@ -1715,7 +1718,8 @@ or the Amiga's interleaved planes, the AGA foreground's 16 px shift and the wide
 **Saves**, by each achievement's id (never renamed; the file's order does not matter): the PC's
 `mods/achievements/achievements.json` (`"format": "openswos-achievements"`, `"unlocked": [ids]`),
 the Amiga's `save/achievements_ACHIEVE.BIN` ("OSWACHV", version 1, a count byte, each id in 16
-bytes).
+bytes, then a count byte and the NEW ones' ids the same way -- an older build reads up to there);
+the PC's JSON has `"new": [ids]` beside `"unlocked"`.
 
 **Test:** `SWOS_ACHIEVEMENTS_TEST=<n> SWOS_ACHIEVEMENTS_NO_BOX=1` (SDL, headless, a `USERPROFILE`
 of its own so the player's file is never touched): up to n matches of random national teams -- the

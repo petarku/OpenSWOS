@@ -1,162 +1,162 @@
 [
  {
   "index": 0,
-  "amiga": "$0103",
+  "amiga": "$0001",
   "rgb": [
-   17,
    0,
-   51
+   0,
+   17
   ],
-  "role": "background/transparent"
+  "role": "transparent / background"
  },
  {
   "index": 1,
-  "amiga": "$0000",
-  "rgb": [
-   0,
-   0,
-   0
-  ],
-  "role": "black outline/text shadow"
- },
- {
-  "index": 2,
-  "amiga": "$0EEE",
-  "rgb": [
-   238,
-   238,
-   238
-  ],
-  "role": "white text"
- },
- {
-  "index": 3,
   "amiga": "$0AAB",
   "rgb": [
    170,
    170,
    187
   ],
-  "role": "light grey"
+  "role": "light grey: borders, locked text"
+ },
+ {
+  "index": 2,
+  "amiga": "$0FFF",
+  "rgb": [
+   255,
+   255,
+   255
+  ],
+  "role": "white: text, ball, lines"
+ },
+ {
+  "index": 3,
+  "amiga": "$0102",
+  "rgb": [
+   17,
+   0,
+   34
+  ],
+  "role": "near-black: outlines, text shadow"
  },
  {
   "index": 4,
+  "amiga": "$0621",
+  "rgb": [
+   102,
+   34,
+   17
+  ],
+  "role": "brown: hair, skin shade"
+ },
+ {
+  "index": 5,
+  "amiga": "$0A40",
+  "rgb": [
+   170,
+   68,
+   0
+  ],
+  "role": "dark orange: column headers, rim shade"
+ },
+ {
+  "index": 6,
+  "amiga": "$0F71",
+  "rgb": [
+   255,
+   119,
+   17
+  ],
+  "role": "orange: skin"
+ },
+ {
+  "index": 7,
   "amiga": "$0667",
   "rgb": [
    102,
    102,
    119
   ],
-  "role": "mid grey cells"
- },
- {
-  "index": 5,
-  "amiga": "$0214",
-  "rgb": [
-   34,
-   17,
-   68
-  ],
-  "role": "dark purple / locked fill"
- },
- {
-  "index": 6,
-  "amiga": "$0548",
-  "rgb": [
-   85,
-   68,
-   136
-  ],
-  "role": "purple border"
- },
- {
-  "index": 7,
-  "amiga": "$0A12",
-  "rgb": [
-   170,
-   17,
-   34
-  ],
-  "role": "red name bar"
+  "role": "mid grey: cells, title bar"
  },
  {
   "index": 8,
-  "amiga": "$0512",
+  "amiga": "$0204",
   "rgb": [
-   85,
-   17,
-   34
+   34,
+   0,
+   68
   ],
-  "role": "dark red button"
+  "role": "dark purple: locked fill"
  },
  {
   "index": 9,
-  "amiga": "$03A2",
+  "amiga": "$0445",
   "rgb": [
-   51,
-   170,
-   34
+   68,
+   68,
+   85
   ],
-  "role": "green"
+  "role": "grey-purple: borders, locked grass"
  },
  {
   "index": 10,
-  "amiga": "$0161",
+  "amiga": "$0F00",
   "rgb": [
-   17,
-   102,
-   17
+   255,
+   0,
+   0
   ],
-  "role": "dark green"
+  "role": "red: EXIT border, red card, red shirts"
  },
  {
   "index": 11,
-  "amiga": "$0B52",
+  "amiga": "$000F",
   "rgb": [
-   187,
-   85,
-   34
+   0,
+   0,
+   255
   ],
-  "role": "orange header"
+  "role": "blue: blue shirts"
  },
  {
   "index": 12,
-  "amiga": "$0FC0",
+  "amiga": "$0702",
   "rgb": [
-   255,
-   204,
-   0
+   119,
+   0,
+   34
   ],
-  "role": "gold"
+  "role": "dark red: name bar, EXIT fill"
  },
  {
   "index": 13,
-  "amiga": "$0FB8",
+  "amiga": "$088F",
   "rgb": [
-   255,
-   187,
-   136
+   136,
+   136,
+   255
   ],
-  "role": "skin"
+  "role": "light blue"
  },
  {
   "index": 14,
-  "amiga": "$001D",
+  "amiga": "$0380",
   "rgb": [
-   0,
-   17,
-   221
+   51,
+   136,
+   0
   ],
-  "role": "blue selected"
+  "role": "green: grass, DONE, NEXT PAGE"
  },
  {
   "index": 15,
-  "amiga": "$0631",
+  "amiga": "$0FF0",
   "rgb": [
-   102,
-   51,
-   17
+   255,
+   255,
+   0
   ],
-  "role": "brown"
+  "role": "yellow: badge rim, highlights, yellow card"
  }
 ]
