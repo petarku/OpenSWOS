@@ -404,7 +404,7 @@ enum {
     ROW_SPECIAL_RULES = 8,
 };
 enum {                              /* menu palette (docs/LOCAL_WORKFLOW.md) */
-    COL_NONE = 0, COL_ORANGE = 6, COL_RED = 10, COL_BLUE = 13, COL_GREEN = 14,
+    COL_NONE = 0, COL_ORANGE = 6, COL_GRAY = 7, COL_RED = 10, COL_BLUE = 13, COL_GREEN = 14,
     COL_EXIT = 12, COL_HEADER = 0x17,
 };
 
@@ -484,7 +484,8 @@ static void cup_screen(void)
         int32_t n = i < CHALLENGE_CUP_ROUNDS ? ROW_FIRST_ROUND + i : ROW_BONUS;
         int32_t color = s_run.result[i] == RESULT_WON  ? COL_GREEN
                       : s_run.result[i] != RESULT_NONE ? COL_RED
-                      : i == s_run.round && !s_run.out ? COL_ORANGE : COL_BLUE;
+                      : i == s_run.round && !s_run.out ? COL_ORANGE
+                      : COL_GRAY;                   /* (a later round: not to be skipped to) */
         swos_io_snprintf(buf, sizeof buf, "%s: %s", k_roundNames[i],
                          i == BONUS && !s_run.bonusBuilt ? "???"
                                                          : team_name(&s_run.opponent[i], name));

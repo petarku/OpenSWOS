@@ -118,7 +118,7 @@ static uint16_t text_width(const char *s, uint8_t *ct)
     extern uint16_t GetTextWidth(uint8_t *text, uint8_t *charsTable);
     return GetTextWidth((uint8_t *)s, ct);
 }
-static void set_word_picture(int32_t ordinal, const char *word, const char *padded,
+static __attribute__((unused)) void set_word_picture(int32_t ordinal, const char *word, const char *padded,
                              int32_t refOrdinal, const char *refWord, const char *refPadded)
 {
     extern void *_charTables[];
@@ -167,9 +167,14 @@ static const uint8_t *planar_of(uint32_t i, int32_t shift)
     return b;
 }
 
+static int32_t s_noPicture = -1;        /* an entry drawn without its picture (REPLAYS' place when it
+                                         * is ACHIEVEMENTS: main_refresh) */
+
 static void picture_AfterDraw(MenuEntry *e)
 {
     extern volatile uintptr_t _frontbufferBasePtr;
+    if (e->ordinal == s_noPicture)
+        return;
     for (uint32_t i = 0; i < kPicMax; i++) {
         if (e->ordinal != k_pictures[i].entry)
             continue;
@@ -406,9 +411,14 @@ static void main_refresh(void)
     show(Main_multi, 1);
     show(Main_liveCast, 0);
     ModApi_MenuText(Main_multi, "  FRIENDLY");
-    /* EXTRAS holds only the two editors here: EDIT (extrasInit names its screen so too) */
-    ModApi_MenuText(Main_extras, "EDIT   ");
-    set_word_picture(Main_extras, "EDIT", "EDIT   ", Main_options, "OPTIONS", "OPTIONS   ");
+    /* ACHIEVEMENTS in REPLAYS' place, its text alone (no picture yet); REPLAYS (the highlights)
+     * is EXTRAS' third row, under the two editors (the user, 2026-12-01) */
+    if (ModApi_CallService("achievements", "available", "{}", NULL, 0) == 0) {
+        ModApi_MenuText(Main_replays, "ACHIEVEMENTS");
+        s_noPicture = Main_replays;
+    } else {
+        s_noPicture = -1;               /* (the mod off: REPLAYS stays the highlights) */
+    }
     nav(Main_multi, -1, Main_options, -1, Main_compete);
     nav(Main_compete, -1, Main_extras, Main_multi, Main_practice);
     nav(Main_options, Main_multi, -1, -1, Main_extras);
@@ -1282,10 +1292,14 @@ static void worldCareer(void)
  * ====================================================================================== */
 extern uint8_t   _highlightsMenu[];
 #ifndef SWOS_SDL_BUILD
-/* the Amiga: REPLAYS is the game's HIGHLIGHTS (no SWOS Galore, no whole-match replays there) */
+/* the Amiga: REPLAYS is the game's HIGHLIGHTS (no SWOS Galore, no whole-match replays there),
+ * EXTRAS' third row (amigaHighlights); the main menu's button in its place is ACHIEVEMENTS while
+ * that mod is on (main_refresh), the highlights when it is off */
+static void amigaHighlights(void) { ShowMenu(_highlightsMenu); }
 static void replays(void)
 {
-    ShowMenu(_highlightsMenu);
+    if (ModApi_CallService("achievements", "open", "{}", NULL, 0) != 0)
+        amigaHighlights();
     CommonMenuExit();
     main_refresh();
 }
@@ -1604,7 +1618,11 @@ static void set_text(int32_t ordinal, const char *text) { ModApi_MenuText(ordina
 static void achievementsOpen(void) { ModApi_CallService("achievements", "open", "{}", NULL, 0); }
 static void achievementsPick(MenuEntry *e) { (void)e; choose(achievementsOpen); }
 
-static int32_t achievements_row(void)
+#ifndef SWOS_SDL_BUILD
+static void replaysPick(MenuEntry *e) { (void)e; choose(amigaHighlights); }
+#endif
+
+static __attribute__((unused)) int32_t achievements_row(void)
 {
     if (ModApi_CallService("achievements", "available", "{}", NULL, 0) != 0)
         return 0;
@@ -1634,8 +1652,17 @@ static void extrasInit(void)
     show(Extras_tips, 0);
     show(Extras_streams, 0);
     show(Extras_manual, 0);
-    set_text(Extras_header, "EDIT");    /* (the main menu's button is EDIT here: main_refresh) */
-    const int32_t ach = achievements_row();
+    /* the third row (LATEST NEWS's entry): REPLAYS, the game's highlights -- the main menu's
+     * button in its place is ACHIEVEMENTS (the user, 2026-12-01) */
+    const int32_t ach = 1;
+    {
+        MenuEntry *a = entry(Extras_news);
+        a->fg = (uintptr_t)"REPLAYS";
+        a->onSelect = replaysPick;
+        a->controlMask = entry(Extras_editTactics)->controlMask;
+        a->isDisabled = 0;
+        show(Extras_news, 1);
+    }
     {   /* the two editors (and ACHIEVEMENTS under them) in one column, centred under the header,
          * in the three rows' space -- the left column's places, which are set, not moved, so a
          * redraw keeps them; ACHIEVEMENTS is LATEST NEWS's entry, put in the third row */
@@ -1678,6 +1705,12 @@ static void extrasDraw(void)
         set_text(Extras_help, "WHAT YOU HAVE DONE IN A MATCH");
         return;
     }
+#ifndef SWOS_SDL_BUILD
+    if (m == Extras_news && entry(Extras_news)->onSelect == replaysPick) {
+        set_text(Extras_help, "VIEW, LOAD AND SAVE THE HIGHLIGHTS");
+        return;
+    }
+#endif
     set_text(Extras_help, m >= Extras_news && m <= Extras_manual && kHelp[m] ? kHelp[m] : "BACK TO MAIN MENU");
 }
 

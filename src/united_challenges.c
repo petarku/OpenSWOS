@@ -685,7 +685,12 @@ static void show_description(int32_t idx)
 static void scenarioModeMainMenu_OnDraw(void)
 {
     sync_poll();
+#ifdef SWOS_SDL_BUILD
     const int32_t shift = (int32_t)entry_at(ScenarioModeMainMenu_exit)->x - 167;
+#else
+    /* (the Amiga centres EXIT below: measure from the first slot, which stays put) */
+    const int32_t shift = (int32_t)entry_at(ScenarioModeMainMenu_s00)->x + 8;
+#endif
     const int32_t pages = pages_of(s_numItems, 12);
     if (s_page >= pages)
         s_page = pages - 1;
@@ -739,6 +744,8 @@ static void scenarioModeMainMenu_OnDraw(void)
     /* the Amiga: SCENARIO COMPLETION is an online table -- not there; EXIT up to the last row */
     entry_at(ScenarioModeMainMenu_scenCompletion)->isInvisible = 1;
     entry_at(ScenarioModeMainMenu_exit)->leftEntry = -1;
+    entry_at(ScenarioModeMainMenu_exit)->x =        /* alone on its row: centred (the user) */
+        (uint16_t)(152 - entry_at(ScenarioModeMainMenu_exit)->dwWidth / 2 + shift);
 #endif
 }
 
@@ -824,7 +831,12 @@ static void selectScenarioActionMenu_OnInit(void) { test_state(); }
 static void selectScenarioActionMenu_OnDraw(void)
 {
     char v[96], t0[32], t1[32];
+#ifdef SWOS_SDL_BUILD
     const int32_t shift = (int32_t)entry_at(SelectScenarioActionMenu_exit)->x - 112;
+#else
+    /* (the Amiga moves EXIT below: measure from an entry it leaves where it is) */
+    const int32_t shift = (int32_t)entry_at(SelectScenarioActionMenu_beatMsg)->x + 8;
+#endif
     if (!fetch_info(s_sel, s_info, sizeof s_info))
         return;
     const char *info = s_info;
@@ -918,10 +930,18 @@ static void selectScenarioActionMenu_OnDraw(void)
         const int32_t wins = rc == 0 ? atoi(out) : -1;
 #else
         const int32_t wins = -1;            /* (the Amiga: nothing online) */
-        /* VIEW ONLINE STATS greyed out, passed over */
-        MenuEntry *stats = entry_at(SelectScenarioActionMenu_act2);
-        stats->isDisabled = 1;
-        set_back(stats, kGray);
+        /* VIEW ONLINE STATS is online: not there. PLAY SCENARIO and EXIT side by side, centred
+         * on its row (the user, 2026-12-01) */
+        MenuEntry *play = entry_at(SelectScenarioActionMenu_act1);
+        MenuEntry *ex = entry_at(SelectScenarioActionMenu_exit);
+        entry_at(SelectScenarioActionMenu_act2)->isInvisible = 1;
+        play->x = (uint16_t)(152 - (play->dwWidth + 8 + ex->dwWidth) / 2 + shift);
+        ex->x = (uint16_t)(play->x + play->dwWidth + 8);
+        ex->y = play->y;
+        play->rightEntry = SelectScenarioActionMenu_exit;
+        play->downEntry = -1;
+        ex->leftEntry = SelectScenarioActionMenu_act1;
+        ex->upEntry = -1;
 #endif
         if (wins > 1)
             snprintf(s_beat, sizeof s_beat, "YOU HAVE BEATEN THIS SCENARIO %d TIMES.", (int)wins);
