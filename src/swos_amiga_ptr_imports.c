@@ -1110,12 +1110,13 @@ void *_tacticPosMapPtrs[18] = {
  * globals when picking a string. */
 extern const char _aCoach_0[], _aPlayerCoach_0[];
 struct __attribute__((packed)) {
-    void    *indexPtr; uint16_t base; void    *entries[2];
+    void    *indexPtr; uint16_t base; void    *entries[3];
 } _offsetCoachOrPlayer = {
     _coachOrPlayer, 0,
     {
         (void *)_aCoach_0,
         (void *)_aPlayerCoach_0,
+        (void *)"NATIONAL COACH",
     }
 };
 void *_countryStackPtr[1] = {

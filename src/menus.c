@@ -18,6 +18,7 @@
 #include "world_stadium.h"   /* a world's stadium names (ShowStadiumInit) */
 #include "player_face3.h"
 #include "menus.h"
+#include "national_player_pool.h"
 #ifdef SWOS_SDL_BUILD
 #include "menu_dialog.h"     /* OPTIONS' notes */
 #endif
@@ -4438,6 +4439,7 @@ void PlayMatchMenu(MenuEntry *callerEntry)
     }
 
     Career_PlayMatchMenuLoop();
+    NationalPlayerPool_Invalidate();    /* (clubs' squads may have changed) */
 
     if (_gameType != GAME_TYPE_SEASON) {
         UpdateCareerAfterMatch();
@@ -4475,6 +4477,7 @@ __attribute__((used, externally_visible))
 void NextMatch(MenuEntry *callerEntry)
 {
     Career_NextMatch();
+    NationalPlayerPool_Invalidate();    /* (clubs' squads may have changed) */
 
     if (_gameType != GAME_TYPE_SEASON) {
         UpdateCareerAfterMatch();
@@ -6075,7 +6078,7 @@ void CareerMenuFinish(void)
     CheckSex();
     SetPlayerCoachFieldColor();
     {   /* CAREER YEARS (12/13, career_init.c CareerYearsToggle): SDL only -- hidden on the Amiga,
-         * its careers 20 seasons, START CAREER AS straight to CHOOSE TEAM again */
+         * its new careers 40 seasons, START CAREER AS straight to CHOOSE TEAM again */
         extern void CareerYears_SetField(void);
         extern void SeasonStart_SetField(void);     /* (SEASON START, 14/15, and INFO, 16: career_seasons.c) */
         CareerYears_SetField();
@@ -6088,7 +6091,7 @@ void CareerMenuFinish(void)
         _menuEntries[16].isInvisible = 1;
         _menuEntries[9].downEntry = 10;
         _menuEntries[10].upEntry = 9;
-        _careerParams.num_seasons = 20;
+        _careerParams.num_seasons = 40;
 #endif
     }
 
@@ -6118,6 +6121,8 @@ void CareerMenuFinish(void)
 __attribute__((used, externally_visible))
 void CareerMenuInit(void)
 {
+    if (_coachOrPlayer == 2)
+        _coachOrPlayer = 1;
     SetDefaultNameAndSurname();
     /* (a new career's length: career_params.json's, not a career loaded before it) */
     _careerParams.num_seasons = _careerYearsDefault;
@@ -6170,6 +6175,7 @@ void ChangeNationality(MenuEntry *entry)
         _plNationality = table[idx];
     }
     SetNationalityField();
+    SetPlayerCoachFieldColor();
     CallDrawMenuItem(entry);
 }
 
@@ -7756,6 +7762,8 @@ void SelectNationalTeamInit(void)
         SetCurrentEntry(3);
     }
     SelectNationalTeamFinish();
+    /* Start with the worldwide call-up list; BACK returns to squad arrangement. */
+    NationalTeamAddPlayer();
 }
 
 /* SelectNationalTeamFinish — onReturn for the national team selection menu.
@@ -7908,12 +7916,8 @@ void NationalTeamAddPlayerInit(void)
 void NationalTeamAddPlayer(void)
 {
     _careerIntlPlayersRemoveMask = 0;
-    ShowMenu(_nationalTeamAddPlayerMenu);
-    int16_t addType = (int16_t)_careerNationalTeamAddPlayerType;
-
-    if (addType >= 0) {
-        Career_ShowAddInternationalPlayerDialog((uint16_t)addType);
-
+    NationalPlayerPool_Show();
+    {
         if (_careerAddIntlPlayerResult == 1) {
             /* No room right now — store as pending add */
             StringCopy((uint8_t *)_careerAddIntlPlayerSelectedSrcPlayerNamePtr,

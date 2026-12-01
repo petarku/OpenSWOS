@@ -397,6 +397,8 @@ void ShowFsErrorByCode(uint16_t errCode)
 __attribute__((used, externally_visible))
 int16_t LoadCareerFile(uint8_t *filename)
 {
+    extern void NationalPlayerPool_Invalidate(void);
+    NationalPlayerPool_Invalidate();    /* (another career's clubs) */
     SaveOptions();
 
     /* JSON is the only career format. The legacy raw-memory-dump reader was

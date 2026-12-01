@@ -202,16 +202,33 @@ void Career_RandomizeInvitationTournamentCup(void)
  *      SetName, SetSurname, CoachOrPlayerCoach
  * ================================================================ */
 
-/* SetPlayerCoachFieldColor: update background color palette index
- * for menu entry 9 based on coachOrPlayer toggle.
- * The low nibble of the bg color word holds the color palette index. */
+/* Direct starts use the world's eligible nationalities, just like job offers. */
+static uint16_t Career_NationalStartTeam(void)
+{
+    extern uint8_t _plNationality;
+    extern uint8_t _nationalTeams[];
+    extern uint16_t _numNationalTeams;
+    const NationalTeamRecord *r = (const NationalTeamRecord *)_nationalTeams;
+    if (!NatComps_On() || !NatComps_NationalityEligible(_plNationality))
+        return 0xFFFF;
+    for (uint16_t i = 0; i < _numNationalTeams; i++, r++)
+        if (r->nationalityCode == _plNationality)
+            return PACK_BE_U16(r->countryNumber, r->teamOrdinal);
+    return 0xFFFF;
+}
+
+/* Refresh the career role and its start button together. */
 __attribute__((used, externally_visible))
 void SetPlayerCoachFieldColor(void)
 {
+    extern uint8_t _aChooseTeam[];
     MenuEntry *e = &_menuEntries[9];
     e->bgColor = (e->bgColor & 0xFFF0) | 13; /* BRIGHT_BLUE_TO_BLUE_13 */
     if (_coachOrPlayer != 0)
         e->bgColor = (e->bgColor & 0xFFF0) | 11; /* BLUE_TO_PURPLE_11 */
+    _menuEntries[10].isDisabled = _coachOrPlayer == 2 && Career_NationalStartTeam() == 0xFFFF;
+    _menuEntries[10].fg = (uintptr_t)(_coachOrPlayer == 2 ?
+        (uint8_t *)"START CAREER" : _aChooseTeam);
 }
 
 /* CheckSex: copy "MR" or "MS" to managerSexBuffer based on mrOrMs toggle */
@@ -255,9 +272,10 @@ void SetSurname(MenuEntry *entry)
 __attribute__((used, externally_visible))
 void CoachOrPlayerCoach(MenuEntry *entry)
 {
-    _coachOrPlayer ^= 1;
+    _coachOrPlayer = (uint16_t)((_coachOrPlayer + 1) % (NatComps_On() ? 3 : 2));
     SetPlayerCoachFieldColor();
     CallDrawMenuItem(entry);
+    CallDrawMenuItem(&_menuEntries[10]);
 }
 
 /* ================================================================
@@ -265,7 +283,7 @@ void CoachOrPlayerCoach(MenuEntry *entry)
  * / 30 / 40 seasons -- _careerParams.num_seasons, which the retirement, the season counter
  * and the transfer quota read, and the career save keeps (career_years). Entries 12 (the grey
  * label) and 13 (the blue toggle) of the career menu, under START CAREER AS; SDL only (the
- * Amiga's careers stay 20: CareerMenuFinish hides them there). A new career starts on
+ * Amiga's careers use 40: CareerMenuFinish hides them there). A new career starts on
  * _careerYearsDefault (CareerMenuInit), never on the length of a career loaded before.
  * ================================================================ */
 char _aCareerYears[] = "CAREER YEARS";
@@ -355,12 +373,20 @@ void ChooseTeamAndStartCareer(void)
     WorldRules_NewCareer();     /* (a world's keeper injuries: a new generator) */
     States_Reset();
     _teamsLoaded = 0;
-    SelectTeamToManage();
-    if (_selectedTeamPtr == 0) {
-        SetExitMenuFlag();
-        return;
+    if (_coachOrPlayer == 2) {
+        uint16_t team = Career_NationalStartTeam();
+        if (team == 0xFFFF)
+            return;
+        _coachOrPlayer = 1; /* The setup-only third choice must never enter a save. */
+        InitCareer(team);
+    } else {
+        SelectTeamToManage();
+        if (_selectedTeamPtr == 0) {
+            SetExitMenuFlag();
+            return;
+        }
+        InitCareer(_selectedTeamCountryNumber);
     }
-    InitCareer(_selectedTeamCountryNumber);
     ActivateMenu(_contestMenu);
 }
 
@@ -734,6 +760,8 @@ int32_t _careerStartYear = -1;
 __attribute__((used, externally_visible))
 void InitCareer(uint16_t teamNo)
 {
+    extern void NationalPlayerPool_Invalidate(void);
+    NationalPlayerPool_Invalidate();    /* (a new career's clubs) */
     _worldCupHostTeam = 20994;
     WorldNationals_CareerStart();       /* (a classic world's holder: world_nationals.c) */
 
@@ -809,7 +837,8 @@ void InitCareer(uint16_t teamNo)
     Career_InitTransferMarketState();
     InitCareerVariables(4);
 
-    uint32_t balance = CalculateStartingBalance(teamNo);
+    const uint16_t nationalStart = (teamNo >> 8) >= 80 && (teamNo >> 8) <= 85;
+    uint32_t balance = nationalStart ? 0 : CalculateStartingBalance(teamNo);
     Career_InitializeSelectedTeamAndStartingBalance(teamNo, (int32_t)balance);
 
     _careerFileBuffer = 0;
