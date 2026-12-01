@@ -826,6 +826,57 @@ void LoadSomeEuroCup(uint8_t *whichCup)
  * smaller -- VARTEKS VARAZDIN (0x040B) against World 2026-27's Croatia of 10 clubs was offered as
  * a job, and GetTeamLeague walked off the team file (USA2627-LAGALAXY, season 2).
  * ================================================================ */
+/* The clubs `ids` (packed team ids) appended to the TMD pool in that order, each country's team
+ * file loaded ONCE: a seeded list changes country nearly club by club, and LoadTeamFile only skips
+ * the file it has just loaded, so loading per club unpacked a file a club -- 108 for the three
+ * league phases, 24.5 s of a 2026-27 career's start on the Amiga. The records are copied out file
+ * by file and appended afterwards, so the pool is the same as before, record for record. */
+static void appendClubsLoadingEachFileOnce(const uint16_t *ids, int32_t count, uint16_t panicCode)
+{
+    TeamFileEx *recs = (TeamFileEx *)malloc((uint32_t)count * sizeof(TeamFileEx));
+    uint8_t *done = (uint8_t *)malloc((uint32_t)count);
+    if (!recs || !done) {               /* (short of memory: a club at a time, as before) */
+        free(recs);
+        free(done);
+        for (int32_t i = 0; i < count; i++) {
+            _skipLeagueNumbers = 1;
+            LoadTeamFile((uint16_t)(ids[i] >> 8));
+            _skipLeagueNumbers = 0;
+            const uint8_t *rec = findTeamInTeamFileBuffer(ids[i]);
+            if (!rec) {
+                _panicReasonCode = panicCode;
+                PanicHaltLoop();
+            }
+            Career_AppendTeamToTmdTeamPool((TeamFileEx *)rec);
+        }
+        return;
+    }
+    memset(done, 0, (uint32_t)count);
+    for (int32_t i = 0; i < count; i++) {
+        if (done[i])
+            continue;
+        const uint16_t file = (uint16_t)(ids[i] >> 8);
+        _skipLeagueNumbers = 1;             /* (a .TMD record is the file's: no league numbers) */
+        LoadTeamFile(file);
+        _skipLeagueNumbers = 0;
+        for (int32_t j = i; j < count; j++) {
+            if (done[j] || (uint16_t)(ids[j] >> 8) != file)
+                continue;
+            const uint8_t *rec = findTeamInTeamFileBuffer(ids[j]);
+            if (!rec) {                     /* (the world's own list names a club its file lacks) */
+                _panicReasonCode = panicCode;
+                PanicHaltLoop();
+            }
+            memcpy(&recs[j], rec, sizeof(TeamFileEx));
+            done[j] = 1;
+        }
+    }
+    for (int32_t i = 0; i < count; i++)
+        Career_AppendTeamToTmdTeamPool(&recs[i]);
+    free(done);
+    free(recs);
+}
+
 int32_t Career_LoadWorldEuropeTmd(void)
 {
     const uint8_t (*places)[4];
@@ -837,18 +888,11 @@ int32_t Career_LoadWorldEuropeTmd(void)
         _teamsLoaded = 0;
         for (int32_t k = 0; k < 3; k++) {
             const CompetitionCup *c = ko->cup[k];
-            for (int32_t i = 0; i < c->header.teams; i++) {     /* (a list past 32 runs on after it) */
-                const uint16_t id = TEAMID_PACK(c->teamSeedList[i]);
-                _skipLeagueNumbers = 1;
-                LoadTeamFile((uint16_t)(id >> 8));
-                _skipLeagueNumbers = 0;
-                const uint8_t *rec = findTeamInTeamFileBuffer(id);
-                if (!rec) {
-                    _panicReasonCode = 0x3446;
-                    PanicHaltLoop();
-                }
-                Career_AppendTeamToTmdTeamPool((TeamFileEx *)rec);
-            }
+            uint16_t ids[256];
+            int32_t n = 0;
+            for (int32_t i = 0; i < c->header.teams && n < 256; i++)   /* (a list past 32 runs on after it) */
+                ids[n++] = TEAMID_PACK(c->teamSeedList[i]);
+            appendClubsLoadingEachFileOnce(ids, n, 0x3446);
         }
         _teamsLoaded = 0;
         return 1;
@@ -857,19 +901,13 @@ int32_t Career_LoadWorldEuropeTmd(void)
     if (!cups)
         return 0;
     _teamsLoaded = 0;                           /* (a file loaded before has its league numbers) */
-    for (int32_t k = 0; k < 3; k++)
-        for (int32_t i = 0; i < LEAGUE_PHASE_CLUBS; i++) {
-            const uint16_t id = TEAMID_PACK(cups[k].teamSeedList[i]);
-            _skipLeagueNumbers = 1;             /* (a .TMD record is the file's: no league numbers) */
-            LoadTeamFile((uint16_t)(id >> 8));
-            _skipLeagueNumbers = 0;
-            const uint8_t *rec = findTeamInTeamFileBuffer(id);
-            if (!rec) {                         /* (the world's own list names a club its file lacks) */
-                _panicReasonCode = 0x3445;
-                PanicHaltLoop();
-            }
-            Career_AppendTeamToTmdTeamPool((TeamFileEx *)rec);
-        }
+    {
+        uint16_t ids[3 * LEAGUE_PHASE_CLUBS];
+        for (int32_t k = 0; k < 3; k++)
+            for (int32_t i = 0; i < LEAGUE_PHASE_CLUBS; i++)
+                ids[k * LEAGUE_PHASE_CLUBS + i] = TEAMID_PACK(cups[k].teamSeedList[i]);
+        appendClubsLoadingEachFileOnce(ids, 3 * LEAGUE_PHASE_CLUBS, 0x3445);
+    }
     _teamsLoaded = 0;                           /* (the last one was loaded without them) */
     return 1;
 }
