@@ -57,7 +57,11 @@ How it is left out, so a new one can be found:
 | **PC menu shading** (mod `dosmenus`) | Amiga menu look | Needs the PC game's data | No (PC data) |
 | **Menu backgrounds** of your own (mod `backgrounds`) | -- | PNG/JPEG loading | Hard |
 | **F5 switches menu look/background** | -- | Comes with `dosmenus` | No |
-| **SWOS 2020 speedrun screens** (mod `speedrun2020`) | SPEEDRUN plays as before | SDL screens | Medium |
+| **Speedrun: the run's time on the pitch** (mod `speedrun`, `sr_drawn`: time since kick-off top left) | The match clock (minutes) as in any match; the time only on the result screen | `#ifdef SWOS_SDL_BUILD`; drawn into the chunky frame | Easy-medium: put the run's whole SECONDS in the clock's place -- `GameState_BuildClock`'s 1/2/3-digit frames and digit sprites are already in CHIP RAM, so nothing new there (3 digits, no colon: ~0-180 in a 3-minute run; hundredths stay on the result screen) |
+| **Speedrun: target/difficulty box** top right, and the **SPEEDRUN COMPLETED / FAILED band** at the final whistle (`sr_drawn`) | Straight to the result screen | SDL drawing | Hard: new graphics in CHIP RAM during the match |
+| **Speedrun: DIFFICULTY SETTING** after a free team choice (the teams' skill points, the difficulty they give, PLAY / EXIT; `difficulty_setting`) | The match starts at once | `#ifdef SWOS_SDL_BUILD` | Easy: a menu |
+| **Speedrun: TRY AGAIN / EXIT** when a run is left early (`retryExit`) | Back without asking | `#ifdef SWOS_SDL_BUILD` | Easy: a menu |
+| **SWOS 2020's speedrun screens** (mod `speedrun2020`, `united_speedrun.c`: its look, LEADERBOARD, VIEW MY RECORDS, LATEST RUNS) | The speedrun mod's own screens (same targets, difficulties, records) | SDL screens; the boards are online | No: the boards are online, the rest is look only |
 | **MY CUSTOM TEAMS** (`custom_team.c`) and import from SWOS 2020 | EDIT TEAMS as the original | JSON + team database | Medium |
 | **Yellow arrows beside CHALLENGES** on COMPETE (menus2020; `mod_menus2020.c` competitionDraw) | No arrows | `ModApi_DrawMap` draws into a chunky frame | Medium |
 
