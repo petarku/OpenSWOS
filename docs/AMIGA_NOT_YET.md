@@ -33,7 +33,7 @@ How it is left out, so a new one can be found:
 
 | Feature | What the Amiga does instead | Why | Port |
 |---|---|---|---|
-| **UNIFORM** on PLAY MATCH (a kit per side for one match; `uniform_menu.c`) | Each team's own kits | SDL only (kit art, chunky sprites) | Medium |
+| **UNIFORM** on PLAY MATCH (a kit per side for one match; `uniform_menu.c`) | Each team's own kits | SDL only (kit art, chunky sprites) | Hard: recoloured kits mean extra player sprite sets in CHIP RAM |
 | **GK / REF clash kits** (`clash_kits.c`) | The original's keeper and referee colours | Chunky-sprite recolouring, reads SWOS.ini | Medium |
 | **QUIT THE MATCH?** on ESC (`esc_confirm.c`) | ESC leaves the match at once, as the original | SDL only | Easy |
 | **Whole-match replays** (`LATEST.SRP`, REPLAYS; `replay_v2.c`) | The original highlights (`.HIL`) only | Files + memory; recorded per frame | Hard |
@@ -43,7 +43,7 @@ How it is left out, so a new one can be found:
 | **Ball trails** (mod `balltrails`) | -- | Per-frame drawing | Hard (frame budget) |
 | **New scoreboard** (clock, score, kits in a corner; mod `scoreboard`) | The original's | SDL drawing | Hard: its graphics are blitter-drawn, so they need CHIP RAM, which the match already fills |
 | **Flags** beside the names on the score banner (mod `flags`) | -- | SDL drawing, PNG flags | Hard: every flag the match can show must sit in CHIP RAM |
-| **Hair** (more than one head of hair; mod `hair`) | The world's player looks (receding, shaved, white) DO run on the Amiga | SDL sprites | Medium (chip RAM) |
+| **Hair** (more than one head of hair; mod `hair`) | The world's player looks (receding, shaved, white) DO run on the Amiga | SDL sprites | Hard: every extra head is more player sprites in CHIP RAM |
 | **Result display 2020** (kits under the names; mod `display2020`) | The original result | SDL drawing | Medium |
 
 ## Menus, options and controls
