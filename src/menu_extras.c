@@ -38,6 +38,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 #include "../third_party/stb_image/stb_image.h"
 
@@ -48,6 +49,8 @@ typedef struct {
     char    *imagePath;
     int32_t  imageX, imageY;    /* its place in the box (kCentred: centred) */
     int32_t  well;              /* "icon_well": the icon's square at the box's left (see below) */
+    int32_t  flat;              /* "flat": the box without its frame (a field text is typed in) */
+    int32_t  fieldFont;         /* "font": "field" 1, "field_mono" 2: its text in the field font (field_font.h) */
     uint8_t *wellRgba;          /* ... its picture, RGBA: the tint, a .bmp icon over it */
     GfxTexture *wellTex;        /* ... its texture (made / updated at the next present) */
     uint32_t wellKey;           /* ... what it was made for (size, colour, icon): made again on a change */
@@ -158,6 +161,16 @@ void MenuExtras_Entry(int32_t ordinal, const char *description, const char *imag
     }
 }
 
+/* "flat": true -- the entry's box without its frame, the colour alone: as the game's own FILENAME
+ * field, which has none only because it is 8 px high (a box that high or lower gets no frame). */
+void MenuExtras_EntryFlat(int32_t ordinal, int32_t on)
+{
+    if (ordinal < 0 || ordinal >= kMaxEntries || !on)
+        return;
+    s_pending.entry[ordinal].flat = 1;
+    s_pendingAny = 1;
+}
+
 /* "icon_well": true -- the entry's icon in a square of its own at the box's left: the box's
  * height less its frame each way (18x18 in a 20-high box), tinted with the frame's light colour
  * (its top and left edge), none at the top to half at the bottom; the text centred in the rest. */
@@ -210,6 +223,31 @@ static MenuExtras *current(void)
         if ((uintptr_t)s_menus[i].menu == _currentMenuPtr)
             return &s_menus[i];
     return NULL;
+}
+
+/* "font": "field" -- the entry's text in the field font, which has small letters (field_font.h),
+ * "field_mono" in its fixed cells; any other name, or none, is the menu font. */
+void MenuExtras_EntryFont(int32_t ordinal, const char *font)
+{
+    const int32_t which = !font ? 0 : strcmp(font, "field") == 0 ? 1 : strcmp(font, "field_mono") == 0 ? 2 : 0;
+    if (ordinal < 0 || ordinal >= kMaxEntries || !which)
+        return;
+    s_pending.entry[ordinal].fieldFont = which;
+    s_pendingAny = 1;
+}
+
+/* This entry's text is drawn in the field font (DrawMenuItem): 1, or 2 in its fixed cells. */
+int32_t MenuExtras_FieldFont(const MenuEntry *ent)
+{
+    const MenuExtras *m = current();
+    return m && ent && ent->ordinal < kMaxEntries ? m->entry[ent->ordinal].fieldFont : 0;
+}
+
+/* 1: this entry's box is drawn without its frame (DrawMenuItem). */
+int32_t MenuExtras_Flat(const MenuEntry *ent)
+{
+    const MenuExtras *m = current();
+    return m && ent && ent->ordinal < kMaxEntries && m->entry[ent->ordinal].flat;
 }
 
 /* The current menu's extras, made for it if it has none yet (a compiled menu, or a JSON one
@@ -419,20 +457,29 @@ static void map_image(Extra *e, uint32_t hash)
 }
 
 /* An entry's icon well (MenuExtras_EntryWell): inside its frame at the left, a square as high as
- * the box less the frame, the frame's light colour over the box -- none at the top row, half at
- * the bottom -- and a .bmp icon on it. A picture of its own, shown over the finished picture with
+ * the box less the frame, the frame's light colour over the box at 45 degrees -- all of it at the
+ * bottom right corner, less towards the top left, none from the square's middle on, with a round
+ * gap about the middle -- and a .bmp
+ * icon on it; in the PC look the frame's colour there (DosMenus_LineColour). A picture of its own, shown over the finished picture with
  * its alpha, as a .png (MenuExtras_Present): drawn into the 8bpp frame, the tint's colours would
  * be the palette's nearest -- bands, not a fade. Made again when its size, colour or icon change.
  * Only on a box with a frame and a colour; 0 when there is none to show. */
 static int32_t make_well(Extra *e, const MenuEntry *ent)
 {
-    extern uint8_t _outerFrameColorsTable[];
     if (ent->background != ENTRY_FRAME_AND_BACK_COLOR || !(ent->bgColor & 0xF) || ent->dwHeight < 4)
         return 0;
     const int32_t n = (int32_t)ent->dwHeight - 2;
     const int32_t icon = (e->rgb || e->iconIdx) && e->imagePath ? 1 : 0;
     uint8_t lr, lg, lb;
-    Platform_PaletteColour((uint8_t)_outerFrameColorsTable[(ent->bgColor & 0xF) * 2], &lr, &lg, &lb);
+    {   /* the frame's light colour as it is drawn: the PC look has its own numbers, and the PC menus' palette */
+        extern uint8_t MenuFrame_LightColour(uint16_t color);
+        const uint8_t light = MenuFrame_LightColour(ent->bgColor & 0xF);
+#ifdef SWOS_SDL_BUILD
+        extern int DosMenus_LineColour(int index, uint8_t *r, uint8_t *g, uint8_t *b);
+        if (!DosMenus_LineColour(light, &lr, &lg, &lb))
+#endif
+            Platform_PaletteColour(light, &lr, &lg, &lb);
+    }
     const uint32_t key = ((uint32_t)lr << 16 | (uint32_t)lg << 8 | lb) ^ ((uint32_t)n << 24) ^
                          (icon ? (uint32_t)(uintptr_t)(e->rgb ? (void *)e->rgb : (void *)e->iconIdx) * 2654435761u : 0) ^
                          (e->iconIdx ? palette_hash() : 0) ^      /* (its colours: the palette's) */
@@ -444,8 +491,20 @@ static int32_t make_well(Extra *e, const MenuEntry *ent)
         return 0;
     e->wellRgba = rgba;
     for (int32_t y = 0; y < n; y++) {
-        const uint8_t a = (uint8_t)(n > 1 ? 128 * y / (n - 1) : 0);
         for (int32_t x = 0; x < n; x++) {
+            /* at 45 degrees: all of it at the bottom right, less towards the top left, none from
+             * the square's middle on -- and a round gap about the middle, where the icon stands:
+             * none at the centre, all of it from the edges' middles out */
+            const int32_t d = x + y - (n - 1);         /* 0 on the middle's diagonal, n - 1 at the corner */
+            const float c = (float)(n - 1) / 2.0f;
+            const float dist = sqrtf(((float)x - c) * ((float)x - c) + ((float)y - c) * ((float)y - c));
+            const float gap = c > 0.0f && dist < c ? dist / c : 1.0f;
+            /* ... in five steps, dithered between them (Bayer 4 x 4): a pattern, not a smooth fade */
+            static const uint8_t k_bayer[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+            const float v = d <= 0 || n < 2 ? 0.0f : (float)d / (float)(n - 1) * gap;
+            const float q = v * 4.0f, t = ((float)k_bayer[y & 3][x & 3] + 0.5f) / 16.0f;
+            const int32_t lo = (int32_t)q;
+            const uint8_t a = (uint8_t)((lo + (q - (float)lo > t ? 1 : 0)) * 255 / 4);
             uint8_t *p = &rgba[((size_t)y * n + x) * 4];
             p[0] = lr; p[1] = lg; p[2] = lb; p[3] = a;
         }

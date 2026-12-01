@@ -632,6 +632,26 @@ static void pointer_change(int32_t dir)
     save();
 }
 
+/* NEWS AND TIPS TICKER (SWOS 2020's name for it): ON / OFF, as SWOS 2020's -- [mod.ticker] speed = slow | off (normal and fast, the ini's
+ * alone, show as ON). SWOS United's news line on the main menu (src/mod_united_ticker.c), a static
+ * mod there (never in OPTIONS -> MODS): its switch is here. */
+static int32_t ticker_on(void)
+{
+    extern const char *ModApi_Setting(const char *slug, const char *key, const char *fallback);
+    return strcmp(ModApi_Setting("ticker", "speed", "slow"), "off") != 0;
+}
+static void ticker_show(char *o, int32_t c) { snprintf(o, (size_t)c, "%s", on_off(ticker_on())); }
+static void ticker_change(int32_t dir)
+{
+    extern int32_t ModApi_SetSetting(const char *slug, const char *key, const char *value);
+    extern int32_t Mods_IsOn(const char *slug);
+    const int32_t on = !ticker_on();
+    (void)dir;
+    ModApi_SetSetting("ticker", "speed", on ? "slow" : "off");
+    note(!Mods_IsOn("ticker") ? "THIS GAME HAS NO NEWS TICKER"
+         : on ? "THE NEWS LINE ON THE MAIN MENU" : "NO NEWS LINE ON THE MAIN MENU");
+}
+
 static const Row k_controlRows[] = {
     { "PLAYER 1",                 p1_show,         p1_change,     kLabelPlayer1 },
     { "P1 SELECT JOYPAD",         select_show,     p1_select,     kLabelPlayer1 },
@@ -1109,7 +1129,10 @@ static void style_show(char *o, int32_t c)
 static void style_change(int32_t dir)
 {
     extern void GameplayStyle_Set(int style, int persist);  /* OPTIONS' GAMEPLAY row (menus.c) */
-    GameplayStyle_Set(step(_gGameplayStyle, dir, GAMEPLAY_STYLES), 1);
+    int32_t next = step(_gGameplayStyle, dir, GAMEPLAY_STYLES);
+    while (!Gameplay_Offered(next))     /* (XBOX and AMIGA 60 are not offered: dos_mode.h) */
+        next = step(next, dir, GAMEPLAY_STYLES);
+    GameplayStyle_Set(next, 1);
 }
 
 static void viewer_apply(void)
@@ -1544,6 +1567,7 @@ static const Row k_generalRows[] = {
     { "FRAME INFO OVERLAY",      overlay_show,  overlay_change },
     { "MOUSE POINTER",           pointer_show,  pointer_change },   /* (APPEARANCE's till 2026-11-25: MENU LOGO took its row) */
     { "MENU CURSOR",             cursor_show,   cursor_change },    /* (APPEARANCE's till 2026-11-27: MENU BUTTON ICONS took its row) */
+    { "NEWS AND TIPS TICKER",    ticker_show,   ticker_change },    /* (2026-11-28) */
 };
 static const Page k_generalPage = { "GENERAL OPTIONS", k_generalRows, (int32_t)(sizeof k_generalRows / sizeof k_generalRows[0]) };
 _Static_assert(sizeof k_generalRows / sizeof k_generalRows[0] <= kRows, "a settings page holds kRows rows at most");

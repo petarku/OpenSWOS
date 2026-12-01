@@ -149,10 +149,7 @@ extern char _aGroupE[];
 extern char _aGroupF[];
 extern char _aGroupG[];
 extern char _aGroupH[];
-extern char _aGroupI[];
-extern char _aGroupJ[];
-extern char _aGroupK[];
-extern char _aGroupL[];
+extern char _aGroupI[], _aGroupJ[], _aGroupK[], _aGroupL[];
 extern char _aHare[];
 extern char _aHasJoinedTheCl[];
 extern char _aImproveOnOurPe[];
@@ -209,6 +206,7 @@ extern char _aRoundOneGame3[];
 extern char _aConfSemiFinals[];
 extern char _aConfFinal[];
 extern char _aMlsCup[];
+extern char _aIcAapPlayoff[], _aIcAapCup[], _aIcDerby[], _aIcChallenger[];
 extern char _aR1Game1[];
 extern char _aR1Game2[];
 extern char _aR1Game3[];
@@ -251,6 +249,7 @@ extern char _aSweep[];
 extern char _aThanksForAllYo[];
 extern char _aThanksForAllYo_0[];
 extern char _aThirdPlacePlay[];
+extern char _aThirdPlaceAndFinal[];
 extern char _aThirdRound[];
 extern char _aThisSeasonAndW[];
 extern char _aThisSeasonAndW_0[];
@@ -738,6 +737,8 @@ struct __attribute__((packed)) {
 
 #undef PITCH_8
 
+/* 12: World 2026-27's 48-team World Cup has 12 groups (nat_comps.c); every other tournament 8 at
+ * most. The tournament screen indexes it by the group shown (DIYLeagueTournament16BeforeDraw). */
 void *_groupStringTable[12] = {
     _aGroupA,
     _aGroupB,
@@ -1480,7 +1481,7 @@ void *_divStringTable[4] = {
     _aDiv2,
     _aDiv3,
 };
-void *_cupRoundStringTable[23] = {
+void *_cupRoundStringTable[28] = {
     _aFirstRound,
     _aSecondRound,
     _aThirdRound,
@@ -1504,8 +1505,13 @@ void *_cupRoundStringTable[23] = {
     _aConfSemiFinals,        /* 20 */
     _aConfFinal,             /* 21 */
     _aMlsCup,                /* 22 */
+    _aIcAapPlayoff,          /* 23: the FIFA Intercontinental Cup's rounds (conti_season.c) */
+    _aIcAapCup,              /* 24 */
+    _aIcDerby,               /* 25 */
+    _aIcChallenger,          /* 26 */
+    _aThirdPlaceAndFinal,    /* 27: World 2026-27's 48-team World Cup's last stage (nat_comps.c) */
 };
-void *_roundStringTable[23] = {
+void *_roundStringTable[28] = {
     _aRound1,
     _aRound2,
     _aRound3,
@@ -1529,6 +1535,11 @@ void *_roundStringTable[23] = {
     _aConfSemis,             /* 20 */
     _aConfFinal_0,           /* 21 */
     _aMlsCup,                /* 22 */
+    _aIcAapPlayoff,          /* 23: the FIFA Intercontinental Cup's rounds (conti_season.c) */
+    _aIcAapCup,              /* 24 */
+    _aIcDerby,               /* 25 */
+    _aIcChallenger,          /* 26 */
+    _aThirdPlaceAndFinal,    /* 27: World 2026-27's 48-team World Cup's last stage (nat_comps.c) */
 };
 void *_rndStringTable[15] = {
     _aRnd1,

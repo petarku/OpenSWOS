@@ -9,6 +9,7 @@
 #endif
 #include "career_run.h"
 #include "menu_system.h"
+#include "season_loop.h"
 #include "display.h"
 #include "game_utils.h"
 #include "fade.h"
@@ -529,6 +530,31 @@ void DrawMenuItemInnerFrame(uint16_t color, uint16_t x, uint16_t y, uint16_t w, 
 /* ================================================================
  * DrawMenuItemOuterFrame — 4-pixel colored frame using color table
  * ================================================================ */
+#ifdef SWOS_SDL_BUILD
+/* The PC look (the dosmenus mod) draws SWOS 2020's PC buttons: one flat line all round, in the
+ * first colour of the PC game's pair (swos.asm outerFrameColorsTable) -- grey on most, orange on
+ * the team's tactic, red on EXIT -- not the Amiga's raised edge. The mod paints it in the PC
+ * palette. The Amiga look is as it was. */
+static int32_t pc_frame_colour(uint16_t color)
+{
+    extern int DosMenus_PcLook(void);
+    static const uint8_t k_pcFrame[16] = { 1, 1, 1, 1, 6, 6, 15, 1, 1, 1, 1, 13, 10, 1, 1, 1 };
+    return color < 16 && DosMenus_PcLook() ? k_pcFrame[color] : -1;
+}
+#endif
+
+/* The colour number a box of menu colour `color` has its frame's top and left drawn in, in the look
+ * in force (an icon well is tinted with it: src/menu_extras.c). */
+uint8_t MenuFrame_LightColour(uint16_t color)
+{
+#ifdef SWOS_SDL_BUILD
+    const int32_t pc = pc_frame_colour(color);
+    if (pc >= 0)
+        return (uint8_t)pc;
+#endif
+    return _outerFrameColorsTable[(color & 0xF) * 2];
+}
+
 __attribute__((used, externally_visible))
 void DrawMenuItemOuterFrame(uint16_t color, uint16_t x, uint16_t y, uint16_t w, uint16_t h)
 {
@@ -537,15 +563,10 @@ void DrawMenuItemOuterFrame(uint16_t color, uint16_t x, uint16_t y, uint16_t w, 
     topLeftColor = _outerFrameColorsTable[color * 2];
     bottomRightColor = _outerFrameColorsTable[color * 2 + 1];
 #ifdef SWOS_SDL_BUILD
-    /* The PC look (the dosmenus mod) draws SWOS 2020's PC buttons: one flat line all round, in the
-     * first colour of the PC game's pair (swos.asm outerFrameColorsTable) -- grey on most, orange on
-     * the team's tactic, red on EXIT -- not the Amiga's raised edge. The mod paints it in the PC
-     * palette. The Amiga look is as it was. */
     {
-        extern int DosMenus_PcLook(void);
-        static const uint8_t k_pcFrame[16] = { 1, 1, 1, 1, 6, 6, 15, 1, 1, 1, 1, 13, 10, 1, 1, 1 };
-        if (color < 16 && DosMenus_PcLook())
-            topLeftColor = bottomRightColor = k_pcFrame[color];
+        const int32_t pc = pc_frame_colour(color);     /* (one flat line all round) */
+        if (pc >= 0)
+            topLeftColor = bottomRightColor = (uint8_t)pc;
     }
 #endif
 
@@ -998,7 +1019,15 @@ void DrawMenuItem(MenuEntry *entry)
                     DrawMenuItemBackground(bgColor, x, y, w, h);
                 } else {
                     DrawMenuItemBackground(bgColor, x, y, w, h);
+#ifdef SWOS_SDL_BUILD
+                    {   /* (a JSON menu's "flat" entry: the colour alone, menu_extras.c) */
+                        extern int32_t MenuExtras_Flat(const MenuEntry *ent);
+                        if (!MenuExtras_Flat(entry))
+                            DrawMenuItemOuterFrame(bgColor, x, y, w, h);
+                    }
+#else
                     DrawMenuItemOuterFrame(bgColor, x, y, w, h);
+#endif
                 }
 
                 /* Inner frame if high nibble is non-zero */
@@ -1207,6 +1236,16 @@ fg_text_common:
 
     textColor = flags & STR_COLOR_MASK;
 #ifdef SWOS_SDL_BUILD
+    {   /* (a JSON menu's "font": "field" entry: small letters too, field_font.h) */
+        extern int32_t MenuExtras_FieldFont(const MenuEntry *ent);
+        extern void FieldFont_DrawEntry(const MenuEntry *e, const uint8_t *text, uint16_t colour, uint16_t flags,
+                                        int32_t mono);
+        const int32_t field = MenuExtras_FieldFont(entry);
+        if (field) {
+            FieldFont_DrawEntry(entry, textPtr, textColor ? textColor : 2, flags, field == 2);
+            goto post_draw_callback;
+        }
+    }
     if (menu_overlap_on())
         menu_overlap_text(entry, textPtr, charTable, textY, flags);
 #endif
@@ -1717,7 +1756,7 @@ void DrawMenu(void)
     enum { AGA_MENU_FG_SHIFT_BYTES = 2 };
     _menu_draw_x_offset = WIDE_MARGIN + AGA_MENU_FG_SHIFT_BYTES;
 #else
-    _menu_draw_x_offset = WIDE_MARGIN;
+    _menu_draw_x_offset = MENU_MARGIN;
 #endif
 
     BlitterCopyPanelToScreen2();
@@ -1789,6 +1828,7 @@ void DrawMenu(void)
     { extern void MenuExtras_Drawn(void); MenuExtras_Drawn(); }       /* (a JSON menu's images) */
 #endif
     { extern void ModHooks_MenuDrawn(void); ModHooks_MenuDrawn(); }   /* (a mod's menu overlay) */
+    SeasonLoop_Draw();          /* (the season loop's caption, over the screen just drawn: season_loop.c) */
 #ifdef SWOS_SDL_BUILD
     { extern void Perf_End(int); Perf_End(2 /* PERF_MENU */); }
 #endif
@@ -1999,6 +2039,7 @@ void MenuCheckControls(void)
 void MenuSystem_LatchSeasonSkip(void)
 {
     s_seasonSkipLatched = 1;
+    SeasonLoop_SetFast();       /* (the loop's speed is season_loop.c's now: fast until it ends) */
 }
 
 __attribute__((used, externally_visible, noinline))
@@ -2110,6 +2151,7 @@ void MenuProc(void)
 
     UpdateBlinkingMenuText();
     MenuCheckControls();
+    SeasonLoop_Frame();       /* (the season loop: FIRE speeds up / slows down / pauses, its caption) */
     MenuInputInjectPoint();   /* stable harness input-injection anchor — break here by SYMBOL */
 #ifdef SWOS_SDL_BUILD
     { extern void MenuMouse_Frame(void); MenuMouse_Frame(); }            /* the mouse (menu_mouse.c) */
@@ -2184,16 +2226,10 @@ void MenuProc(void)
          * in the chain. The latch clears the next time seasonUpdateInProgress
          * drops to 0 (see top of MenuProc), so a single press skips the whole
          * sequence without the user having to hold the button. */
-#ifdef SWOS_SDL_BUILD
-        if (_pauseSkipRequested)
-            s_seasonSkipLatched = 1;
-#else
-        /* Amiga: SPACE is post-LUT 0x20 in currentKey (NOT the raw 0x40 in
-         * keyIn). MenuCheckControls already called GetKey() this frame, so
-         * currentKey reflects the latest key. */
-        if (_currentKey == 0x20)
-            s_seasonSkipLatched = 1;
-#endif
+        /* (FIRE / SPACE: season_loop.c -- a tap toggles the speed, FIRE held pauses) */
+        s_seasonSkipLatched = (uint16_t)SeasonLoop_Fast();
+        if (SeasonLoop_Paused())
+            goto no_event_or_done;
         if (s_seasonSkipLatched) {
             s_seasonUpdateHoldCounter = SEASON_UPDATE_MENU_HOLD_FRAMES;
         } else if (s_seasonUpdateHoldCounter < SEASON_UPDATE_MENU_HOLD_FRAMES) {
@@ -2317,6 +2353,7 @@ void ActivateMenu(uint8_t *packedMenu)
 
     _currentMenuPtr = (uintptr_t)packedMenu;
     s_seasonUpdateHoldCounter = 0;
+    SeasonLoop_NewScreen();
 
     UnpackMenu(packedMenu, _currentMenu);
 
