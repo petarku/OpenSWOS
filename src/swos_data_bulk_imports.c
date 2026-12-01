@@ -37,7 +37,11 @@ uint8_t _cardAnimStatesNoFlag[5] = { 0, 1, 3, 3, 3 };
 uint8_t _cardAnimStatesWithFlag[5] = { 1, 2, 4, 4, 4 };
 /* MOVED to careerFileBufferBuf overlay (see swos_globals_career_overlay.c): careerCompetitionSlotPtrTable */
 // uint8_t careerCompetitionSlotPtrTable[20];
-uint8_t _careerIntlPlayerSelectedPlayerDataCopy[26] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+/* A whole PlayerFile (38 bytes): the national squad's pending call-up (NationalTeamAddPlayer copies 38
+ * bytes in, SelectNationalTeamCommon / SelectNationalTeamAfterDrawCommon read it as one). SWOS2.s
+ * declares 16 + 10 + 12 bytes; the import took only the first two lines, 26, so every pending pick
+ * wrote 12 bytes into the next globals -- a guru on the Amiga after a third keeper (2026-12-01). */
+uint8_t _careerIntlPlayerSelectedPlayerDataCopy[38];
 uint8_t _careerIntlPlayerSelectedTeamName[18] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 /* MOVED to careerFileBufferBuf overlay (see swos_globals_career_overlay.c): careerLastMatchIndexByCompetitionSlot */
 // uint8_t careerLastMatchIndexByCompetitionSlot[162];
