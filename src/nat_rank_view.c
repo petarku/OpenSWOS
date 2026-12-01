@@ -11,11 +11,12 @@
  * game's sprites 183/184) turn the page. The screen opens on the career's team's page. Viewing
  * changes nothing a save holds (NatRank_Snapshot).
  *
- * The menu is JSON only (bin/data_json/menus/openswos/natRankingMenu.json), flagged dos_redraw.
+ * The menu is bin/data_json/menus/openswos/natRankingMenu.json, flagged dos_redraw: read at run time
+ * on the PC, baked into SWOS2 on the Amiga (Makefile.amiga's BAKED_MENU_JSON, MenuJson_Load).
  */
 #include "nat_rank_view.h"
 
-#if defined(SWOS_SDL_BUILD) && SWOS_WORLDS
+#if SWOS_WORLDS
 
 #include "nat_rank.h"
 #include "game_types.h"
@@ -28,7 +29,8 @@
 
 extern void SetExitMenuFlag(void);
 extern void DrawMultipleItems(uint16_t maxItems, MenuEntry *firstEntry);
-extern int32_t Career_PeekTeam(uint16_t teamId, TeamFileEx *out);   /* career_teams.c */
+extern void Career_PeekTeamsEach(const uint16_t *ids, int32_t n,          /* career_teams.c */
+                                 void (*each)(int32_t i, const TeamFileEx *team, void *ctx), void *ctx);
 extern TeamFileEx _careerTeam;
 
 /* The menu's entries, in the order natRankingMenu.json lists them. */
@@ -71,19 +73,29 @@ static uint16_t coached_team(void)
     return c >= 80 && c <= 85 ? (uint16_t)((c << 8) | _careerTeam.team.teamOrdinal) : 0xFFFF;
 }
 
+/* (a team's name, as the career has the team: Career_PeekTeamsEach) */
+static void take_name(int32_t i, const TeamFileEx *t, void *ctx)
+{
+    (void)ctx;
+    int32_t k = 0;
+    for (; k < 17 && t->team.teamName[k]; k++)
+        s_name[i][k] = (char)t->team.teamName[k];
+    s_name[i][k] = 0;
+}
+
 static void load(void)
 {
+    static uint16_t ids[NATRANK_MAX];
     const uint16_t mine = coached_team();
     s_n = NatRank_Snapshot(s_rank);
     s_mine = -1;
     for (int32_t i = 0; i < s_n; i++) {
-        TeamFileEx t;
-        int32_t k = 0;
-        if (Career_PeekTeam(s_rank[i].team, &t))
-            for (; k < 17 && t.team.teamName[k]; k++)
-                s_name[i][k] = (char)t.team.teamName[k];
-        s_name[i][k] = 0;
-        if (!k)
+        ids[i] = s_rank[i].team;
+        s_name[i][0] = 0;
+    }
+    Career_PeekTeamsEach(ids, s_n, take_name, NULL);   /* (each national team file loaded once) */
+    for (int32_t i = 0; i < s_n; i++) {
+        if (!s_name[i][0])
             snprintf(s_name[i], sizeof s_name[i], "%u/%u", (unsigned)(s_rank[i].team >> 8),
                      (unsigned)(s_rank[i].team & 0xFF));
         snprintf(s_place[i], sizeof s_place[i], "%d", (int)(i + 1));
@@ -100,8 +112,10 @@ static void load(void)
             s_mine = i;
     }
     s_top = s_mine >= 0 ? s_mine / kRows * kRows : 0;
+#ifdef SWOS_SDL_BUILD
     fprintf(stderr, "[nat-rank] FIFA RANKING: %d teams, %s, the career's team %d\n", (int)s_n,
             g_natRank.init ? "the career's" : "the base", (int)(s_mine + 1));
+#endif
 }
 
 static void refresh(void)
@@ -204,14 +218,16 @@ void NatRankView_Show(void)
     s_loaded = 1;
     uint8_t *menu = MenuJson_Load(NAT_RANKING_MENU_NAME);
     if (!menu) {
+#ifdef SWOS_SDL_BUILD
         fprintf(stderr, "[nat-rank] cannot show %s\n", NAT_RANKING_MENU_NAME);
+#endif
         return;
     }
     ShowMenu(menu);
     s_loaded = 0;                       /* (the next time: the ranking as it stands then) */
 }
 
-#else   /* the Amiga, or no worlds: no screen, no button */
+#else   /* no worlds: no screen, no button */
 
 int32_t NatRankView_Available(void) { return 0; }
 void NatRankView_Init(void) {}

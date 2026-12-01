@@ -22,8 +22,7 @@ How it is left out, so a new one can be found:
 
 | Feature | What the Amiga does instead | Why | Port |
 |---|---|---|---|
-| **FIFA RANKING screen** (VIEW COMPETITIONS, over MANAGEMENT RECORD; `src/nat_rank_view.c`) | No button. The ranking itself IS kept and its points show in MANAGEMENT RECORD | The screen is a JSON-only menu (`openswos/natRankingMenu.json`); written for SDL only | Easy: bake the menu, draw with the group-table cells the Amiga has |
-| **CAREER YEARS** 20 / 30 / 40 seasons (career screen, under START CAREER AS; `career_init.c`) | Every career is 20 seasons | Hidden by SWOS United (SDL only) | Easy: the season count is plain career data |
+| **CAREER YEARS** 20 / 30 / 40 seasons (career screen, under START CAREER AS; `career_init.c`) | Every new career is 40 seasons, no choice | Hidden by SWOS United (SDL only) | Easy: the season count is plain career data |
 | **SEASON START** -- CLASSIC CAREER in another season (1994/95 ... 2019/20; `career_seasons.c`) | CLASSIC CAREER is 96/97 only | The seasons are SWOS 2020's team-database DLC as JSON mods | Hard: every season needs binary team files made for the Amiga |
 | **Squads beyond 16** in a world's career (`squad_extras.c`) | 16 players a club | The bigger squads are the world's JSON; the Amiga's team files hold 16 | Hard: new binary team-file data + memory |
 | **B-team call-ups** (squad screen's B TEAM; `bteam.c`) | No B TEAM button | Needs the world's `bteams.json` and squads of 30 | Hard: depends on the bigger squads |

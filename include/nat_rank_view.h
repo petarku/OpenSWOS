@@ -3,8 +3,8 @@
 
 /* nat_rank_view.c -- VIEW COMPETITIONS' FIFA RANKING (entry 10): World 2026-27's national ranking
  * (nat_rank.c) as it stands in the career, as SWOS's league tables, 21 teams a page, the red arrows; the career's
- * national team blue. SDL builds (a JSON menu, openswos/natRankingMenu); the Amiga compiles the
- * stubs and never shows the button. */
+ * national team blue. Both targets (the menu openswos/natRankingMenu: JSON on the PC, baked into
+ * SWOS2 on the Amiga); a build without worlds compiles the stubs and never shows the button. */
 
 #include <stdint.h>
 

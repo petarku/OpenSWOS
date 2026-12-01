@@ -150,7 +150,9 @@ vasm_objects := $(addprefix obj/, $(patsubst %.asm,%.o,$(notdir $(vasm_sources))
 HOSTCC ?= cc
 BAKED_MENU_MODS := $(patsubst %/mod.json,%,$(shell grep -l '"amiga"' bin/mods/*/mod.json 2>/dev/null))
 BAKED_MENU_JSON := bin/data_json/menus/openswos/modEntriesMenu.json \
+    bin/data_json/menus/openswos/natRankingMenu.json \
     $(foreach m,$(BAKED_MENU_MODS),$(wildcard $(m)/data_json/menus/*/*.json))
+# (natRankingMenu: VIEW COMPETITIONS' FIFA RANKING, World 2026-27's national ranking: nat_rank_view.c)
 # SWOS United's challenges2020 draws SWOS 2020's own screens, which live with the other imported
 # SWOS 2020 menus (data_json/menus/swos2020/), not in the mod: the three the Amiga shows.
 # menus2020's main menu replaces the game's (src/mod_menus2020.c amiga_install). The Amiga keeps its

@@ -294,6 +294,63 @@ int32_t Career_PeekTeam(uint16_t teamId, TeamFileEx *out)
     return found;
 }
 
+/* Career_PeekTeam for many teams: each(i, team) for every ids[i] found, as Career_PeekTeam finds
+ * it, but each team file loaded once -- one at a time, a team file unpacked for every team not in
+ * the cache, the national teams' files once for each of ~200 teams (FIFA RANKING's names: most of
+ * a minute on the Amiga). The order of the calls is not ids' order. */
+void Career_PeekTeamsEach(const uint16_t *ids, int32_t n,
+                          void (*each)(int32_t i, const TeamFileEx *team, void *ctx), void *ctx)
+{
+    uint8_t *done = (uint8_t *)malloc(n > 0 ? (uint32_t)n : 1u);
+    if (!done) {                        /* (short of memory: one at a time) */
+        for (int32_t i = 0; i < n; i++) {
+            TeamFileEx t;
+            if (Career_PeekTeam(ids[i], &t))
+                each(i, &t, ctx);
+        }
+        return;
+    }
+    for (int32_t i = 0; i < n; i++) {   /* (the cache and the .TMD first, as Career_PeekTeam) */
+        TeamFileEx *t;
+        uint16_t idx;
+        done[i] = findTeamInCache(ids[i], &t, &idx) == 0 || (t = findTeamInTmdBuffer(ids[i])) != NULL;
+        if (done[i])
+            each(i, t, ctx);
+    }
+    for (int32_t i = 0; i < n; i++) {
+        if (done[i])
+            continue;
+        const uint8_t file = (uint8_t)(ids[i] >> 8);
+        if (teamFileExists(file)) {
+            const int32_t other = !(_teamsLoaded && _lastLoadedExtNumber == file);
+            void *aside = other ? TeamFile_PutAside() : NULL;
+            if (!other || aside) {
+                if (LoadTeamFile(file) == 0) {
+                    const uint16_t count = *(uint16_t *)&_teamFileBuffer;
+                    for (int32_t j = i; j < n; j++) {
+                        if (done[j] || (uint8_t)(ids[j] >> 8) != file)
+                            continue;
+                        const TeamFileEx *rec = (const TeamFileEx *)(&_teamFileBuffer + 2);
+                        for (uint16_t k = 0; k < count && k < TEAM_FILE_MAX_TEAMS; k++, rec++)
+                            if (PACK_BE_U16(rec->team.countryNumber, rec->team.teamOrdinal) == ids[j]) {
+                                TeamFileEx t = *rec;
+                                Career_PatchTeamWithForeignMarketPlayers(&t);
+                                each(j, &t, ctx);
+                                break;
+                            }
+                    }
+                }
+                if (other)
+                    TeamFile_PutBack(aside);
+            }
+        }
+        for (int32_t j = i; j < n; j++)     /* (this file's teams: found, or not to be found) */
+            if ((uint8_t)(ids[j] >> 8) == file)
+                done[j] = 1;
+    }
+    free(done);
+}
+
 /* ================================================================
  * Career_ForEachClub -- every club of the career's countries, as the career has it (for the
  * mods' ModApi_CareerClubs): each country with a league (_competitionsTable: not the national
