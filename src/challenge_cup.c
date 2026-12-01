@@ -20,6 +20,7 @@
 #include "swos_io.h"
 #include "team_stars.h"
 #include "ghost_teams.h"
+#include "united_ui.h"          /* United_DrawLock: a later round's padlock */
 
 extern uint8_t  _specialsMenu[];
 extern uint8_t *_spriteGraphicsPtr;
@@ -437,6 +438,20 @@ static const TeamFileEx *row_team(uint16_t ordinal)
     return 0;
 }
 
+/* A round not reached yet (gray): the CHALLENGES' padlock before its name, in the room kLockPad
+ * leaves at the front of the centred label (the user, 2026-12-01). */
+#define kLockPad "   "
+static void draw_lock(const MenuEntry *e)
+{
+    extern void *_charTables[];
+    extern uint16_t GetTextWidth(uint8_t *text, uint8_t *charsTable);
+    uint8_t *ct = (uint8_t *)_charTables[((e->stringFlags & STR_FLAGS_MASK) >> 2) / 4];
+    if (!ct || !e->fg)
+        return;
+    const int32_t start = e->x + ((int32_t)e->dwWidth - GetTextWidth((uint8_t *)e->fg, ct)) / 2;
+    United_DrawLock(start + GetTextWidth((uint8_t *)kLockPad, ct) - 11, e->y + ((int32_t)e->dwHeight - 8) / 2);
+}
+
 /* The squad screen's value stars at the row's right end. */
 static void draw_row_stars(MenuEntry *e)
 {
@@ -444,6 +459,8 @@ static void draw_row_stars(MenuEntry *e)
     SpriteGraphics *spr;
     int32_t frame;
 
+    if (e->ordinal >= ROW_FIRST_ROUND && e->bgColor == COL_GRAY)
+        draw_lock(e);
     if (!team)
         return;
     frame = TEAM_STARS_FIRST_FRAME + TeamStars_HalfStars(team) - 1;
@@ -484,9 +501,9 @@ static void cup_screen(void)
         int32_t n = i < CHALLENGE_CUP_ROUNDS ? ROW_FIRST_ROUND + i : ROW_BONUS;
         int32_t color = s_run.result[i] == RESULT_WON  ? COL_GREEN
                       : s_run.result[i] != RESULT_NONE ? COL_RED
-                      : i == s_run.round && !s_run.out ? COL_ORANGE
+                      : i == s_run.round && !s_run.out ? COL_BLUE     /* (the round to play: blue, the user) */
                       : COL_GRAY;                   /* (a later round: not to be skipped to) */
-        swos_io_snprintf(buf, sizeof buf, "%s: %s", k_roundNames[i],
+        swos_io_snprintf(buf, sizeof buf, "%s%s: %s", color == COL_GRAY ? kLockPad : "", k_roundNames[i],
                          i == BONUS && !s_run.bonusBuilt ? "???"
                                                          : team_name(&s_run.opponent[i], name));
         row(n, 38 + 16 * i, buf, ACT_NONE, color);

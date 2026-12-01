@@ -170,11 +170,46 @@ static const uint8_t *planar_of(uint32_t i, int32_t shift)
 static int32_t s_noPicture = -1;        /* an entry drawn without its picture (REPLAYS' place when it
                                          * is ACHIEVEMENTS: main_refresh) */
 
+/* NEW achievements (the achievements mod's "new": unlocked, the list not seen since): a yellow star
+ * before the word, the count after it -- "* ACHIEVEMENTS 2" -- from the first return to the main
+ * menu after the match that unlocked them until the list is opened (the user, 2026-12-01).
+ * Drawn a pixel at a time into the menu (81 pixels, no chip RAM); no blinking: the Amiga's main
+ * menu is redrawn only on a change. */
+static int32_t s_newAchievements;
+static int32_t achievements_star(const char *method, const char *args, char *out, uint32_t cap)
+{
+    (void)method; (void)args;
+    if (out && cap)
+        out[0] = 0;
+    return 0;
+}
+#define kAchPad "   "                   /* the room before the word the star takes */
+static void new_star(const MenuEntry *e)
+{
+    static const char *const k_star[9] = {
+        "....F....", "....F....", "...FFF...", "FFFFFFFFF", ".FFFFFFF.",
+        "..FFFFF..", "..FF.FF..", ".FF...FF.", ".F.....F.",
+    };
+    extern void *_charTables[];
+    uint8_t *ct = (uint8_t *)_charTables[((e->stringFlags & STR_FLAGS_MASK) >> 2) / 4];
+    if (!ct || !e->fg)
+        return;
+    const int32_t start = e->x + ((int32_t)e->dwWidth - text_width((const char *)e->fg, ct)) / 2;
+    const int32_t x0 = start + text_width(kAchPad, ct) - 12, y0 = e->y + ((int32_t)e->dwHeight - 9) / 2;
+    for (int32_t y = 0; y < 9; y++)
+        for (int32_t x = 0; x < 9; x++)
+            if (k_star[y][x] == 'F')
+                United_PutPixel(x0 + x, y0 + y, 15);    /* (menu colour 15: yellow, $FF0) */
+}
+
 static void picture_AfterDraw(MenuEntry *e)
 {
     extern volatile uintptr_t _frontbufferBasePtr;
-    if (e->ordinal == s_noPicture)
+    if (e->ordinal == s_noPicture) {
+        if (s_newAchievements > 0)
+            new_star(e);
         return;
+    }
     for (uint32_t i = 0; i < kPicMax; i++) {
         if (e->ordinal != k_pictures[i].entry)
             continue;
@@ -414,7 +449,15 @@ static void main_refresh(void)
     /* ACHIEVEMENTS in REPLAYS' place, its text alone (no picture yet); REPLAYS (the highlights)
      * is EXTRAS' third row, under the two editors (the user, 2026-12-01) */
     if (ModApi_CallService("achievements", "available", "{}", NULL, 0) == 0) {
-        ModApi_MenuText(Main_replays, "ACHIEVEMENTS");
+        static char achText[32];
+        char n[16] = "";
+        ModApi_CallService("achievements", "new", "{}", n, sizeof n);
+        s_newAchievements = atoi(n);
+        if (s_newAchievements > 0)
+            snprintf(achText, sizeof achText, kAchPad "ACHIEVEMENTS %d", (int)s_newAchievements);
+        else
+            snprintf(achText, sizeof achText, "ACHIEVEMENTS");
+        ModApi_MenuText(Main_replays, achText);
         s_noPicture = Main_replays;
     } else {
         s_noPicture = -1;               /* (the mod off: REPLAYS stays the highlights) */
@@ -2039,6 +2082,9 @@ static void init(void)
     replays_register();
 #else
     amiga_install();                    /* (after the handlers: the bake's slots are filled from them) */
+    /* the main menu's star on ACHIEVEMENTS says what a match unlocked: the achievements mod then
+     * shows no box after it (its match_left asks this) */
+    ModApi_RegisterService(SLUG, "achievements-star", achievements_star);
 #endif
 }
 

@@ -382,6 +382,10 @@ static void match_left(void)
         snprintf(text, sizeof text, "%s|%s", kAch[i].name, kAch[i].how);
         ModApi_ShowDialog("ACHIEVEMENT UNLOCKED", text, kOk, 1, 0);
 #else
+        /* no box when the main menu marks the NEW ones (SWOS United's menus2020: a star on its
+         * ACHIEVEMENTS button -- the user, 2026-12-01) */
+        if (ModApi_CallService("achievements-star", "on", "{}", NULL, 0) == 0)
+            continue;
         char text[48];
         snprintf(text, sizeof text, "ACHIEVEMENT: %s", kAch[i].name);
         ModApi_ShowError(text);
@@ -592,6 +596,16 @@ static int32_t service(const char *method, const char *args, char *out, uint32_t
         return 0;
     if (strcmp(method, "open") == 0) {
         list_show();
+        return 0;
+    }
+    if (strcmp(method, "new") == 0) {   /* how many are NEW (unlocked, the list not seen since): the
+                                         * main menu's star on ACHIEVEMENTS (menus2020, the Amiga) */
+        int32_t n = 0;
+        load();
+        for (int32_t k = 0; k < kCount; k++)
+            n += s_new[k] ? 1 : 0;
+        if (out && cap)
+            snprintf(out, cap, "%d", (int)n);
         return 0;
     }
     return -1;

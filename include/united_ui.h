@@ -20,6 +20,8 @@ void        United_StyleIconPixels(int32_t icon, uint8_t out[16 * 16]);
 int32_t     United_ButtonIcons(void);
 /* SWOS 2020's red page arrow (drawScrollButtons), 12x12 at (x, y): up, or down. */
 void        United_DrawPageArrow(int32_t down, int32_t x, int32_t y);
+/* SWOS 2020's orange padlock (a locked challenge's), 8x8 at (x, y). */
+void        United_DrawLock(int32_t x, int32_t y);
 /* SWOS 2020's difficulty stars (its starsMap), n of them at (x, y) (src/united_challenges.c). */
 void        United_DrawStars(int32_t n, int32_t x, int32_t y);
 /* A rating's stars, in halves (1 = half a star .. 10 = five): SWOS Galore's */

@@ -86,6 +86,20 @@ void United_DrawPageArrow(int32_t down, int32_t ox, int32_t oy)
         }
 }
 
+/* (the CHALLENGES' locked challenge's padlock, k_lock[1] in src/united_challenges.c) */
+void United_DrawLock(int32_t ox, int32_t oy)
+{
+    static const char *const k_lockMap[8] = {
+        "00011100", "00100010", "00100010", "06666665", "06666665", "06664665", "06664665", "06666665",
+    };
+    for (int32_t y = 0; y < 8; y++)
+        for (int32_t x = 0; x < 8; x++) {
+            const char c = k_lockMap[y][x];
+            if (c != '0')
+                United_PutPixel(ox + x, oy + y, (uint8_t)(c - '0'));
+        }
+}
+
 /* Whether buttons show their icons: the one switch for all of them, OPTIONS -> APPEARANCE: MENU
  * BUTTON ICONS ([mod.menus2020] icons: settings_menus.c, mod_menus2020.c), on unless it is off. */
 int32_t United_ButtonIcons(void)
