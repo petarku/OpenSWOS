@@ -6,7 +6,9 @@ out on purpose** (matchmaking, netplay, log-in, live cast, chat, online records,
 news ticker, match reports): the Amiga has no network and the owner does not want it listed.
 
 Each row says what the player misses, why the Amiga build leaves it out, and how hard a port
-looks. "Easy" = the game logic already runs on the Amiga, only a screen or a button is missing.
+looks. Anything drawn by the blitter or the copper during a match (sprites, banners, flags,
+overlays) must live in CHIP RAM (2 MB, mostly taken by the match), so it counts as hard however
+small the code is; logic, tables and menus go in fast RAM and are cheap. "Easy" = the game logic already runs on the Amiga, only a screen or a button is missing.
 Update this file when a merge brings a new SDL-only feature, or a port lands (move it to the
 end, "Ported").
 
@@ -39,8 +41,8 @@ How it is left out, so a new one can be found:
 | **Pitch selection** on PLAY MATCH (mod `pitchselect`) | The game picks the pitch | Its keys and drawing are SDL's | Easy-medium |
 | **Weather** (rain, snow, mud; mod `weather`) | Dry pitches as the original | Per-frame drawing; costly on an A1200 | Hard (frame budget) |
 | **Ball trails** (mod `balltrails`) | -- | Per-frame drawing | Hard (frame budget) |
-| **New scoreboard** (clock, score, kits in a corner; mod `scoreboard`) | The original's | SDL drawing | Medium |
-| **Flags** beside the names on the score banner (mod `flags`) | -- | SDL drawing, PNG flags | Medium |
+| **New scoreboard** (clock, score, kits in a corner; mod `scoreboard`) | The original's | SDL drawing | Hard: its graphics are blitter-drawn, so they need CHIP RAM, which the match already fills |
+| **Flags** beside the names on the score banner (mod `flags`) | -- | SDL drawing, PNG flags | Hard: every flag the match can show must sit in CHIP RAM |
 | **Hair** (more than one head of hair; mod `hair`) | The world's player looks (receding, shaved, white) DO run on the Amiga | SDL sprites | Medium (chip RAM) |
 | **Result display 2020** (kits under the names; mod `display2020`) | The original result | SDL drawing | Medium |
 
