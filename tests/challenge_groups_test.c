@@ -8,7 +8,7 @@
 #include "world.h"
 
 static WorldId world;
-static const char *fingerprint = "13a4fff6ab7898be";
+static const char *fingerprint = "cd1ce59c9df16481";
 WorldId World_Current(void) { return world; }
 const char *World_DataFingerprint(void) { return fingerprint; }
 int8_t _avgTeamValues[128] = { 8, 16, 24, 32, 40, 48, 56, 64, 72, 80 };

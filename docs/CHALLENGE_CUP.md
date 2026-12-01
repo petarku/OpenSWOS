@@ -126,6 +126,10 @@ On this Windows machine, the source folders used for the current tables were:
 
 These are source locations to verify, not a promise that their contents stay fixed.
 
+2026-12-01: after merging SWOS United main (World 2026-27 package `cd1ce59c9df16481`, 211
+nations) the 26/27 pools were regenerated from that package as it is -- plain prices, no FC27
+repricing -- so a drawer must hold that package's team files, not the older FC27 ones.
+
 ## Installing into Amiberry or another drawer
 
 Challenge Cup's menus and rating pools are compiled into `SWOS2`. Installing
