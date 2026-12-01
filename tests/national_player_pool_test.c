@@ -5,12 +5,16 @@
 uint8_t _nationalTeamNationality = 37;
 uint16_t _careerUnavailablePlayerList[8];
 uint16_t _careerUnavailablePlayerLookupTable[40];
-int32_t ModApi_PlayerValue(const PlayerFile *p) { return (uint8_t)p->price * 100; }
+/* The game's value tables, as a ramp: band = price, value = band * 100 (thousands). */
+uint8_t _avgTeamValues[128];
+uint16_t _avgTeamValueBases[128];
+void *_playerPositionsStringTable[8];
+void FormatPlayerPriceText(uint16_t price, uint8_t *dst) { (void)price; dst[0] = 0; }
 
 /* The screen's game hooks: unused by these checks, stubbed so the PE link resolves them. */
 uint16_t _careerAddIntlPlayerResult, _careerNumPlayers, _selTeamNumber;
 TeamFileEx _careerTeam;
-MenuEntry _menuEntries[20];
+MenuEntry _menuEntries[64];
 PlayerFile *SquadExtras_BenchPlayer(uint16_t t, int32_t i, uint16_t *s) { (void)t; (void)i; (void)s; return NULL; }
 void DrawMenu(void) {}
 void ShowMenu(uint8_t *m) { (void)m; }
@@ -22,6 +26,10 @@ int32_t Career_ForEachClub(int32_t (*each)(const TeamFileEx *, void *), void *c)
 
 int main(void)
 {
+    for (int32_t i = 0; i < 128; i++) {
+        _avgTeamValues[i] = (uint8_t)i;
+        _avgTeamValueBases[i] = (uint16_t)(i * 100);
+    }
     TeamFileEx club = {0};
     club.team.countryNumber = 8; /* Foreign club: nationality, not league, governs eligibility. */
     club.team.teamOrdinal = 2;

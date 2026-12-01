@@ -2138,8 +2138,13 @@ void FormatPlayerValueOrStatusText(uint8_t *base, uint8_t *dst)
 
     /* Normal player: get displayed value, look up base price */
     uint16_t displayedVal = GetDisplayedPlayerValue(base);
-    uint16_t price = _avgTeamValueBases[displayedVal];
+    FormatPlayerPriceText(_avgTeamValueBases[displayedVal], dst);
+}
 
+/* A player's value (thousands) as the game shows it: "œ750K", "œ4M", "œ4.5M", "œ1.25M"
+ * -- the money sign the world's (Currency_Apply). FormatPlayerValueOrStatusText's money half. */
+void FormatPlayerPriceText(uint16_t price, uint8_t *dst)
+{
     /* loc_127414: format value as currency string.
      * price is in thousands of pounds. Split into millions and sub-millions. */
     uint16_t millions = price / 1000;

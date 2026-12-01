@@ -7762,8 +7762,6 @@ void SelectNationalTeamInit(void)
         SetCurrentEntry(3);
     }
     SelectNationalTeamFinish();
-    /* Start with the worldwide call-up list; BACK returns to squad arrangement. */
-    NationalTeamAddPlayer();
 }
 
 /* SelectNationalTeamFinish — onReturn for the national team selection menu.
@@ -7879,8 +7877,29 @@ __attribute__((used, externally_visible)) void TransferMarketModRow(void)
     if (_transferCompleted == 1)
         SetExitMenuFlag();
 }
+/* ALL PLAYERS' progress, on its own row while the list is built (about 18 s on the Amiga) */
+static char s_allPlayersProgress[32];
+static void allPlayersProgress(int32_t percent)
+{
+    snprintf(s_allPlayersProgress, sizeof s_allPlayersProgress, "LOADING PLAYERS %d%%", (int)percent);
+    _menuEntries[4].fg = (uintptr_t)s_allPlayersProgress;
+    DrawMenu();
+}
+
 __attribute__((used, externally_visible)) void NationalTeamAddPlayerModRow(void)
 {
+    if (!ModEntries_RowLabel(MODPOINT_NATIONAL_ADD_PLAYER)) {     /* (the row is ALL PLAYERS) */
+        extern uint16_t _careerNationalTeamAddPlayerType;
+        const int32_t ok = NationalPlayerPool_Build(allPlayersProgress);
+        _menuEntries[4].fg = (uintptr_t)"ALL PLAYERS";
+        if (!ok) {
+            ShowErrorMenu((uint8_t *)"NOT ENOUGH MEMORY FOR PLAYER LIST");
+            return;
+        }
+        _careerNationalTeamAddPlayerType = NATIONAL_ADD_ALL_PLAYERS;
+        SetExitMenuFlag();
+        return;
+    }
     modRowChosen(MODROW_NATIONAL_ADD_PLAYER);
     extern int32_t ModCareer_CallUpPending(void);
     extern uint16_t _careerNationalTeamAddPlayerType;
@@ -7902,10 +7921,14 @@ __attribute__((used, externally_visible))
 void NationalTeamAddPlayerInit(void)
 {
     extern uint8_t _nationalTeamFileId;
-    if (ModRow_Show(4, MODROW_NATIONAL_ADD_PLAYER)) {
-        _menuEntries[2].downEntry = 4;      /* ABROAD -> the row -> EXIT */
-        _menuEntries[3].upEntry = 4;
+    /* The row under ABROAD: a mod's, else ALL PLAYERS (every player of the nation in one list,
+     * national_player_pool.c: built on demand, as it unpacks every team file) */
+    if (!ModRow_Show(4, MODROW_NATIONAL_ADD_PLAYER)) {
+        _menuEntries[4].fg = (uintptr_t)"ALL PLAYERS";
+        _menuEntries[4].isInvisible = 0;
     }
+    _menuEntries[2].downEntry = 4;          /* ABROAD -> the row -> EXIT */
+    _menuEntries[3].upEntry = 4;
     if (_nationalTeamFileId != NATIONAL_TEAM_NO_FILE)
         return;
     _menuEntries[1].isInvisible = 1;
@@ -7916,8 +7939,16 @@ void NationalTeamAddPlayerInit(void)
 void NationalTeamAddPlayer(void)
 {
     _careerIntlPlayersRemoveMask = 0;
-    NationalPlayerPool_Show();
-    {
+    _careerNationalTeamAddPlayerType = 0xFFFF;
+    ShowMenu(_nationalTeamAddPlayerMenu);
+    int16_t addType = (int16_t)_careerNationalTeamAddPlayerType;
+
+    if (addType >= 0) {
+        if (addType == NATIONAL_ADD_ALL_PLAYERS)
+            NationalPlayerPool_Show();      /* (built by ALL PLAYERS: NationalTeamAddPlayerModRow) */
+        else
+            Career_ShowAddInternationalPlayerDialog((uint16_t)addType);
+
         if (_careerAddIntlPlayerResult == 1) {
             /* No room right now — store as pending add */
             StringCopy((uint8_t *)_careerAddIntlPlayerSelectedSrcPlayerNamePtr,

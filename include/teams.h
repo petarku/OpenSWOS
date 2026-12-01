@@ -51,6 +51,7 @@ void DeselectTeam(TeamFileEx *teamToRemove);
 
 /* ---- Player value/status text formatting (Chunk 151) ---- */
 void FormatPlayerValueOrStatusText(uint8_t *base, uint8_t *dst);
+void FormatPlayerPriceText(uint16_t price, uint8_t *dst);   /* (thousands -> "œ4.5M") */
 
 /* ---- Player record lookup (Chunk 91) ---- */
 uint8_t *GetPlayer(uint16_t teamNumber, uint16_t playerFileIndex);
