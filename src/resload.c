@@ -1468,11 +1468,49 @@ void CloseDosLibrary(void)
 /* ================================================================
  * AllocMemAny — C-callable wrapper for Exec AllocMem(MEMF_PUBLIC)
  * ================================================================ */
+#ifdef SWOS_ALLOC_TRACE
+/* Every live block with who asked for it (the nearest caller of malloc / swos_io_alloc /
+ * AllocMemAny), read from gdb: what a career keeps holding (2026-12-02, the 8 MB A1200's
+ * career load). Build with AMIGA_EXTRA_CFLAGS=-DSWOS_ALLOC_TRACE. */
+void *g_allocTraceRa;
+enum { kAllocTraceMax = 2048 };
+typedef struct { void *addr; uint32_t size; void *caller; } AllocTrace;
+AllocTrace g_allocTrace[kAllocTraceMax];
+uint32_t g_allocTraceN, g_allocTraceLost;
+static void alloc_trace_add(void *p, uint32_t sz, void *ra)
+{
+    if (!p) return;
+    for (uint32_t i = 0; i < kAllocTraceMax; i++)
+        if (!g_allocTrace[i].addr) {
+            g_allocTrace[i].addr = p;
+            g_allocTrace[i].size = sz;
+            g_allocTrace[i].caller = ra;
+            if (i >= g_allocTraceN) g_allocTraceN = i + 1;
+            return;
+        }
+    g_allocTraceLost++;
+}
+static void alloc_trace_del(void *p)
+{
+    for (uint32_t i = 0; i < g_allocTraceN; i++)
+        if (g_allocTrace[i].addr == p) {
+            g_allocTrace[i].addr = 0;
+            return;
+        }
+}
+#endif
+
 __attribute__((used, externally_visible))
 uint8_t *AllocMemAny(uint32_t sz)
 {
-    if (whd()) return (uint8_t *)whd_alloc(sz);
-    return (uint8_t *)os_AllocMem(sz, MEMF_PUBLIC);
+    uint8_t *p;
+    if (whd()) p = (uint8_t *)whd_alloc(sz);
+    else p = (uint8_t *)os_AllocMem(sz, MEMF_PUBLIC);
+#ifdef SWOS_ALLOC_TRACE
+    alloc_trace_add(p, sz, g_allocTraceRa ? g_allocTraceRa : __builtin_return_address(0));
+    g_allocTraceRa = 0;
+#endif
+    return p;
 }
 
 /* ================================================================
@@ -1484,6 +1522,9 @@ uint8_t *AllocMemAny(uint32_t sz)
 __attribute__((used, externally_visible))
 void FreeMemAny(void *addr, uint32_t sz)
 {
+#ifdef SWOS_ALLOC_TRACE
+    alloc_trace_del(addr);
+#endif
     if (whd()) {
         whd_free(addr, sz);
         return;
@@ -2030,6 +2071,45 @@ static uint32_t rob_save(uint8_t *name, uint8_t *src, uint32_t fileSize)
     file_SaveFile(fileSize, name, src);
     _rnl_d1_return = size;
     return 0;
+}
+
+/* resload_SaveFileOffset ($38, asm/whdload/whdload_api.i): d0 size, d1 offset, a0 name, a1 address */
+static inline uint32_t whd_SaveFileOffset(uint32_t n, uint32_t offset, const uint8_t *name, const uint8_t *src)
+{
+    register void *_a2 __asm("a2") = (void *)whd_hook.resload;
+    register uint32_t _d0 __asm("d0") = n;
+    register uint32_t _d1 __asm("d1") = offset;
+    register const uint8_t *_a0 __asm("a0") = name;
+    register const uint8_t *_a1 __asm("a1") = src;
+    __asm volatile ("jsr 0x38(%%a2)"
+        : "+r"(_d0), "+r"(_d1), "+r"(_a0), "+r"(_a1) : "r"(_a2) : "cc", "memory");
+    return _d0;
+}
+
+/* A file written in pieces (include/resload.h Resload_SaveFilePart): offset 0 creates it (or
+ * empties it), a later piece goes at its offset. Each piece is a whole OS call of its own, as
+ * rob_save's one write is -- nothing stays open while the game has the machine back. 0 ok. */
+int32_t Resload_SaveFilePart(uint8_t *name, const uint8_t *src, uint32_t n, uint32_t offset)
+{
+    uint32_t ok = 0;
+    name = make_data_path(fix_filename(name));
+    disable_vblank_and_wait();
+    swap_int2_to_os();
+    if (whd())
+        ok = whd_SaveFileOffset(n, offset, name, src) != 0;
+    else {
+        void *dosBase = (void *)S_DosBase;
+        const uint32_t h = os_DosOpen(dosBase, name, offset == 0 ? MODE_NEWFILE : MODE_OLDFILE);
+        if (h) {
+            ok = offset == 0 || os_DosSeek(dosBase, h, (int32_t)offset, -1) >= 0;  /* OFFSET_BEGINNING */
+            if (ok)
+                ok = (uint32_t)os_DosWrite(dosBase, h, src, n) == n;
+            os_DosClose(dosBase, h);
+        }
+    }
+    swap_int2_to_game();
+    enable_vblank();
+    return ok ? 0 : 1;
 }
 
 static uint32_t rob_delete(uint8_t *name)

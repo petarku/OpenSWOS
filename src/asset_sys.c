@@ -374,6 +374,17 @@ int16_t CAssetSys_DispatchWrite(uint16_t opcode, void *filename, void *src, uint
     return result;
 }
 
+#ifndef SWOS_SDL_BUILD
+/* WriteFile in pieces (Amiga): `size` bytes at `offset` of the file, 0 creating it -- the same
+ * name as WriteFile would give it (save_format_json.c's career save, resload.c). 0 ok. */
+extern int32_t Resload_SaveFilePart(uint8_t *name, const uint8_t *src, uint32_t n, uint32_t offset);
+int16_t CAssetSys_WritePart(void *filename, const void *src, uint32_t size, uint32_t offset)
+{
+    assetSysPrepCopyParams((const uint8_t *)filename);
+    return (int16_t)Resload_SaveFilePart(assetFilename, (const uint8_t *)src, size, offset);
+}
+#endif
+
 /* ================================================================
  * AssetSys_InitDiskImageSources  (replaces asm wrapper)
  *

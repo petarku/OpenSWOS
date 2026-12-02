@@ -50,6 +50,24 @@ static const TeamPool *pool_for(uint8_t country)
     return 0;
 }
 
+/* The records load_records keeps (up to 220 KB: a pooled country's file, the pool's, a second
+ * file) given back -- read again when next needed. Before a career save is written or read:
+ * each needs one block of the file's size, ~0.9 MB, and an 8 MB A1200 had 665 KB free with
+ * these held (World 2026-27, after a season's end, 2026-12-02). Never inside a season end's
+ * swaps (TeamPool_Swap .. TeamPool_SwapsDone), which read them. */
+void TeamPool_DropRecords(void)
+{
+    if (s_orig)
+        swos_io_free(s_orig);
+    if (s_orig2)
+        swos_io_free(s_orig2);
+    if (s_pool)
+        swos_io_free(s_pool);
+    s_orig = s_orig2 = s_pool = 0;
+    s_has2 = 0;
+    s_recordsOf = 0xFF;
+}
+
 void TeamPool_Reset(void)
 {
     uint8_t *p = (uint8_t *)g_teamPool;

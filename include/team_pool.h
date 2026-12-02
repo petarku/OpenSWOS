@@ -61,6 +61,7 @@ TeamPoolState *TeamPool_State(uint8_t country);
 
 /* A new career: every slot its own, the queue the pool's first order. */
 void TeamPool_Reset(void);
+void TeamPool_DropRecords(void);   /* its cached team files freed (before a career save / load) */
 
 /* After a team file is read: in a career, its swapped slots take their identities. */
 void TeamPool_ApplyToFile(uint8_t file, uint8_t *teamFileBuffer);

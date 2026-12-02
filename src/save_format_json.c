@@ -652,12 +652,75 @@ typedef struct {
     size_t   len;
     size_t   cap;
     int      oom;
+    uint8_t *stream;    /* Amiga: the file being written in pieces (json_out_stream), else NULL */
+    uint32_t streamOff; /* the bytes of it already written */
+    int      streamErr; /* a piece failed: the disk's error, not memory */
 } JsonOutBuf;
+
+#ifndef SWOS_SDL_BUILD
+/* The career save on the Amiga, written in pieces through one 64 KB buffer: the whole file in
+ * memory needed one free block of its size (900 KB-1.2 MB), and an 8 MB A1200 had 774 KB at
+ * most at a World 2026-27 national coach's end of season -- "NOT ENOUGH MEMORY TO SAVE" (England,
+ * 2026-12-02; the SWOS United merge left 1.05 MB of fast RAM free at boot). */
+extern int16_t CAssetSys_WritePart(void *filename, const void *src, uint32_t size, uint32_t offset);
+enum { kJsonStreamBuf = 0x10000 };
+
+static void json_out_stream(JsonOutBuf *o, uint8_t *filename)
+{
+    o->ptr = (char *)swos_io_alloc(kJsonStreamBuf);
+    if (!o->ptr) {
+        o->oom = 1;
+        return;
+    }
+    o->cap = kJsonStreamBuf;
+    o->len = 0;
+    o->ptr[0] = '\0';
+    o->stream = filename;
+}
+
+/* `n` bytes on at the end of the file; 0 when the disk refused them. */
+static int json_out_put(JsonOutBuf *o, const char *p, uint32_t n)
+{
+    if (n == 0)
+        return 1;
+    if (CAssetSys_WritePart(o->stream, p, n, o->streamOff) != 0) {
+        o->streamErr = 1;
+        return 0;
+    }
+    o->streamOff += n;
+    return 1;
+}
+
+/* What is in the buffer onto the file. 0 when the disk refused it. */
+static int json_out_flush(JsonOutBuf *o)
+{
+    if (o->streamErr || !json_out_put(o, o->ptr, (uint32_t)o->len))
+        return 0;
+    o->len = 0;
+    o->ptr[0] = '\0';
+    return 1;
+}
+#endif
 
 static int json_out_emit(const char *chunk, int chunk_len, void *ud)
 {
     JsonOutBuf *o = (JsonOutBuf *)ud;
     if (o->oom) return 0;
+#ifndef SWOS_SDL_BUILD
+    if (o->stream) {
+        if (o->streamErr) return 0;
+        if (o->len + (size_t)chunk_len + 1 > o->cap) {
+            if (!json_out_flush(o))
+                return 0;
+            if ((size_t)chunk_len + 1 > o->cap)     /* (one chunk bigger than the buffer: as it is) */
+                return json_out_put(o, chunk, (uint32_t)chunk_len) ? chunk_len : 0;
+        }
+        memcpy(o->ptr + o->len, chunk, (size_t)chunk_len);
+        o->len += (size_t)chunk_len;
+        o->ptr[o->len] = '\0';
+        return chunk_len;
+    }
+#endif
     if (o->len + (size_t)chunk_len + 1 > o->cap) {
         size_t want = (o->cap ? o->cap : 4096);
         /* Double up to 1 MB, then grow in 512 KB steps: the Amiga's swos_io_realloc is
@@ -7364,10 +7427,16 @@ int16_t SaveJson_WriteCareer(uint8_t *filename)
     JsonOutBuf out = { NULL, 0, 0, 0 };
 
     TeamFile_DropRawCopy();     /* (the last team file's kept bytes: the save's room first, teams.c) */
+    TeamPool_DropRecords();     /* (and the team pool's cached files, team_pool.c) */
 
     /* A career / season JSON is megabyte-class (.SEA ~0.8 MB, .CAR ~1.2 MB): reserved at once,
-     * so the Amiga never pays growing's old + new transient. */
+     * so growing never pays its old + new transient; on the Amiga, written in pieces instead
+     * (json_out_stream: no block of the file's size needed at all). */
+#ifdef SWOS_SDL_BUILD
     json_out_reserve(&out, 0x1C0000);
+#else
+    json_out_stream(&out, filename);
+#endif
 
     /* Reset string pool — emit_str_pool_field consumers (the four
      * seasonInformations comp-name slots) read pointer-typed fields
@@ -8476,7 +8545,11 @@ int16_t SaveJson_WriteCareer(uint8_t *filename)
         return json_out_fail_oom(&out);
 
     SAVE_LAP("close");
+#ifdef SWOS_SDL_BUILD
     int16_t result = WriteFile(filename, (uint8_t *)out.ptr, (uint32_t)out.len);
+#else
+    int16_t result = (out.stream && json_out_flush(&out)) ? 0 : 0xFF; /* (0xFF: DISK ERROR) */
+#endif
     SAVE_LAP("write_file");
     swos_io_free(out.ptr);
     if (result != 0) {
@@ -10464,6 +10537,7 @@ static int16_t write_competition_buf(uint8_t *filename, const char *kind)
     JsonOutBuf out = { NULL, 0, 0, 0 };
 
     TeamFile_DropRawCopy();     /* (the last team file's kept bytes: the save's room first, teams.c) */
+    TeamPool_DropRecords();     /* (and the team pool's cached files, team_pool.c) */
 
     /* Pool reset — see comment in SaveJson_WriteCareer. */
     string_pool_reset();

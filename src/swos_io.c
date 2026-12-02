@@ -119,8 +119,16 @@ void swos_io_free(void *p)
 extern uint8_t *AllocMemAny(uint32_t sz);
 extern void     FreeMemAny(void *addr, uint32_t sz);
 
+#ifdef SWOS_ALLOC_TRACE
+extern void *g_allocTraceRa;
+#define ALLOC_TRACE_CALLER() do { if (!g_allocTraceRa) g_allocTraceRa = __builtin_return_address(0); } while (0)
+#else
+#define ALLOC_TRACE_CALLER() ((void)0)
+#endif
+
 void *swos_io_alloc(uint32_t sz)
 {
+    ALLOC_TRACE_CALLER();
     uint8_t *block = AllocMemAny(sz + SWOS_HDR_SIZE);
     if (!block) return (void *)0;
     *(uint32_t *)block = sz + SWOS_HDR_SIZE;
@@ -129,6 +137,7 @@ void *swos_io_alloc(uint32_t sz)
 
 void *swos_io_realloc(void *p, uint32_t new_sz)
 {
+    ALLOC_TRACE_CALLER();
     if (!p) return swos_io_alloc(new_sz);
     uint8_t *block = (uint8_t *)p - SWOS_HDR_SIZE;
     uint32_t old_size = *(uint32_t *)block;        /* includes header */

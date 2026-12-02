@@ -34,6 +34,7 @@ resload_SaveFile	= $0c	; d0 size, a0 name, a1 address -> d0 success, d1 error
 resload_ListFiles	= $14	; d0 buffer size, a0 directory, a1 buffer -> d0 count
 resload_FlushCache	= $20
 resload_GetFileSize	= $24	; a0 name -> d0 size (0: no such file)
+resload_SaveFileOffset	= $38	; d0 size, d1 offset, a0 name, a1 address -> d0 success, d1 error
 resload_Relocate	= $50	; a0 executable (in place), a1 tags -> d0 size left there
 resload_DeleteFile	= $58	; a0 name -> d0 success
 resload_SetCPU		= $60	; d0 properties, d1 mask -> d0 old properties

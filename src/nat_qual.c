@@ -192,6 +192,17 @@ int32_t NatQual_DrawEuro(void)
      * first as the game's own draw puts it */
     CompetitionCup *rec = (CompetitionCup *)_ecQualifyingGroupsTable[mine];
     int32_t w = 1;
+    {   /* the group's record as the game's own: a Nations League season (nat_wcrest.c nl_make_record)
+         * builds its group in group 1's record, and its name, header and promotion count stayed --
+         * the Euro qualifying group titled NATIONS LEAGUE A (England, 2027/28, Amiga, 2026-12-02) */
+        extern CompetitionCup _ecQualifyingGroup1, _ecQualifyingGroup2, _ecQualifyingGroup3,
+                              _ecQualifyingGroup4, _ecQualifyingGroup5, _ecQualifyingGroup6,
+                              _ecQualifyingGroup7, _ecQualifyingGroup8;
+        static const CompetitionCup *const kOrig[8] = {
+            &_ecQualifyingGroup1, &_ecQualifyingGroup2, &_ecQualifyingGroup3, &_ecQualifyingGroup4,
+            &_ecQualifyingGroup5, &_ecQualifyingGroup6, &_ecQualifyingGroup7, &_ecQualifyingGroup8 };
+        *rec = *kOrig[mine];
+    }
     rec->header.roundStringBase = (int8_t)g_natQual.size[mine];
     BE_WRITE_U16(&rec->teamSeedList[0], _selTeamNumber);
     for (int32_t i = 0; i < g_natQual.size[mine]; i++)

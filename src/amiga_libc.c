@@ -222,11 +222,18 @@ int printf(const char *fmt, ...)
 
 /* ---- the heap ---- */
 
-void *malloc(size_t n) { return swos_io_alloc((uint32_t)n); }
+#ifdef SWOS_ALLOC_TRACE
+extern void *g_allocTraceRa;
+#define ALLOC_TRACE_CALLER() do { if (!g_allocTraceRa) g_allocTraceRa = __builtin_return_address(0); } while (0)
+#else
+#define ALLOC_TRACE_CALLER() ((void)0)
+#endif
+void *malloc(size_t n) { ALLOC_TRACE_CALLER(); return swos_io_alloc((uint32_t)n); }
 void  free(void *p) { swos_io_free(p); }
-void *realloc(void *p, size_t n) { return swos_io_realloc(p, (uint32_t)n); }
+void *realloc(void *p, size_t n) { ALLOC_TRACE_CALLER(); return swos_io_realloc(p, (uint32_t)n); }
 void *calloc(size_t n, size_t size)
 {
+    ALLOC_TRACE_CALLER();
     uint32_t total = (uint32_t)(n * size);
     void *p = swos_io_alloc(total);
     if (p) memset(p, 0, total);

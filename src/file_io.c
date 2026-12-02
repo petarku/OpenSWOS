@@ -398,7 +398,14 @@ __attribute__((used, externally_visible))
 int16_t LoadCareerFile(uint8_t *filename)
 {
     extern void NationalPlayerPool_Invalidate(void);
+    extern void TeamFile_DropRawCopy(void);
     NationalPlayerPool_Invalidate();    /* (another career's clubs) */
+    /* The last team file's kept bytes (teams.c, up to 175 KB) given back first, as a save does:
+     * a career's save is read whole into one block of its size (~0.9 MB), and an 8 MB A1200 had
+     * 1.06 MB of fast RAM free at most -- 0.88 MB with the copy held, "FILE SAVED BY DIFFERENT
+     * S.W.O.S. VERSION" for a World 2026-27 national coach's save (England, 2026-12-02). */
+    TeamFile_DropRawCopy();
+    { extern void TeamPool_DropRecords(void); TeamPool_DropRecords(); }  /* (team_pool.c: up to 220 KB) */
     SaveOptions();
 
     /* JSON is the only career format. The legacy raw-memory-dump reader was
