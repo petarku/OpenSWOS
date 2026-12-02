@@ -1237,7 +1237,11 @@ void PlayMatchOnSelect30(void) {
 /* ================================================================ */
 __attribute__((used, externally_visible))
 void PlayMatch30AfterDraw(void) {
-    CallDrawMenuItem(&_menuEntries[29]);
+    /* The original: jmp DrawMenuItem -- drawn as part of the screen's own redraw. Not
+     * CallDrawMenuItem: its two WaitForVSync swap the buffers in the middle of DrawMenu, and
+     * the Amiga showed the half-drawn screen and the old one in turn (the national team's PLAY
+     * MATCH screen blinked on every redraw -- VIEW OPPO, a swap; 2026-12-02). */
+    DrawMenuItem(&_menuEntries[29]);
 }
 
 /* ================================================================ */

@@ -36,7 +36,7 @@ the commit. Chip RAM is only for what the custom chips DMA (screens, copper, bli
 samples).
 
 Who holds heap memory at run time: build with `AMIGA_EXTRA_CFLAGS=-DSWOS_ALLOC_TRACE`. The
-openswos-drive notes (`memwalk.gdb`, `memchunks.gdb`, `allocdump.gdb`, `allocall.gdb`) list Exec's
+openswos-amiga-debug skill's probes (`memwalk.gdb`, `memchunks.gdb`, `allocdump.gdb`, `allocall.gdb`) list Exec's
 free chunks and every live block with its caller.
 
 ## 3. Done (commits `dc6fde0b`, `3f636417`)
