@@ -831,6 +831,7 @@ static void stars_AfterDraw(MenuEntry *e)
 /* SWOS 2020's drawUniforms: the teams' first kits as little players running on the spot, front and
  * back, under each team's name (the left team's by its right end, the right team's by its left),
  * frames 0 1 2, twenty 50ths of a second each */
+#ifdef SWOS_SDL_BUILD   /* kit_art.c and OnlineMenus_DrawRunner are PC-only */
 static KitLook s_actKit[2];
 static int32_t s_actHasKit[2], s_actMinute;
 
@@ -850,6 +851,7 @@ static void team_AfterDraw(MenuEntry *e)
             OnlineMenus_DrawRunner(&s_actKit[t], 0, frame, x[t] + 15, y);
         }
 }
+#endif
 
 static void selectScenarioActionMenu_OnInit(void) { test_state(); }
 
@@ -890,6 +892,7 @@ static void selectScenarioActionMenu_OnDraw(void)
     snprintf(s_score, sizeof s_score, "%d - %d", info_num(info, "score0"), info_num(info, "score1"));
     set_text(entry_at(SelectScenarioActionMenu_centerScore), s_score);
 
+#ifdef SWOS_SDL_BUILD
     for (int32_t k = 0; k < 2; k++) {       /* the kits ("kit0": type,stripes,basic,shorts,socks) */
         char key[8];
         int32_t a[5];
@@ -906,6 +909,7 @@ static void selectScenarioActionMenu_OnDraw(void)
     }
     s_actMinute = info_num(info, "minute");
     entry_at(SelectScenarioActionMenu_leftTeam)->afterDrawCb = team_AfterDraw;
+#endif
 
     const int32_t shootout = info_num(info, "shootout");
     time_text(info_num(info, "minute"), shootout, s_time, sizeof s_time);
