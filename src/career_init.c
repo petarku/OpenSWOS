@@ -332,6 +332,37 @@ extern uint16_t _selectedTeamCountryNumber;
 extern TeamFileEx *_selectedTeamPtr;
 void SelectTeamToManage(void);
 
+/* LOADING CAREER n% on the career screen's START CAREER button while a new career starts (a World
+ * 2026-27 start unpacks some forty team files: many seconds on the Amiga), drawn as ADD PLAYER's
+ * LOADING PLAYERS is. A club career's team picker has gone by then: the career screen is up again. */
+static char s_careerLoadText[24];
+static void careerLoadProgress(int32_t percent)
+{
+    static const char kHead[] = "LOADING CAREER ";
+    int32_t n = 0;
+    for (; kHead[n]; n++)
+        s_careerLoadText[n] = kHead[n];
+    if (percent >= 100)
+        s_careerLoadText[n++] = '1';
+    if (percent >= 10)
+        s_careerLoadText[n++] = (char)('0' + percent / 10 % 10);
+    s_careerLoadText[n++] = (char)('0' + percent % 10);
+    s_careerLoadText[n++] = '%';
+    s_careerLoadText[n] = 0;
+    _menuEntries[10].fg = (uintptr_t)s_careerLoadText;
+    DrawMenu();
+}
+
+static void careerLoadStart(void)
+{
+    extern void CareerLoad_SetProgress(void (*fn)(int32_t percent));
+    extern void CareerLoad_Report(int32_t percent);
+    if (World_Current() == WORLD_9697)  /* (96/97's start is quick: nothing to show) */
+        return;
+    CareerLoad_SetProgress(careerLoadProgress);
+    CareerLoad_Report(0);
+}
+
 /* ChooseTeamAndStartCareer: let user pick a team, then start career.
  * Called as menu onSelect callback. */
 __attribute__((used, externally_visible))
@@ -378,6 +409,7 @@ void ChooseTeamAndStartCareer(void)
         if (team == 0xFFFF)
             return;
         _coachOrPlayer = 1; /* The setup-only third choice must never enter a save. */
+        careerLoadStart();
         InitCareer(team);
     } else {
         SelectTeamToManage();
@@ -385,8 +417,10 @@ void ChooseTeamAndStartCareer(void)
             SetExitMenuFlag();
             return;
         }
+        careerLoadStart();
         InitCareer(_selectedTeamCountryNumber);
     }
+    CareerLoad_SetProgress(NULL);
     ActivateMenu(_contestMenu);
 }
 
@@ -845,6 +879,8 @@ void InitCareer(uint16_t teamNo)
 
     /* (a world's clubs, never 96/97's, whose ids name other clubs there: career_teams.c) */
     extern int32_t Career_LoadWorldEuropeTmd(void);
+    extern void CareerLoad_Report(int32_t percent);
+    CareerLoad_Report(5);               /* (LOADING CAREER n%, when ChooseTeamAndStartCareer asked) */
     if (!Career_LoadWorldEuropeTmd()) {
         LoadSomeEuroCup(_euroCup);
         LoadSomeEuroCup(_cupWinnersCup);
@@ -892,6 +928,7 @@ void InitCareer(uint16_t teamNo)
         _seasonPlaying--;
     }
     ModHooks_CareerNew();       /* (a career mod: the new career's clubs are set up) */
+    CareerLoad_Report(95);
     InitializeNewSeason();
     _careerLoadedFlag = 0;
 }

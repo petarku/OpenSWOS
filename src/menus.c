@@ -7613,6 +7613,44 @@ void Career_AddInternationalPlayerCommon(uint8_t *selectedTeam, uint8_t *title)
 /* The squad pick made (the screen above, or a mod's: Career_AddInternationalPlayerPicked): the
  * player goes into a free, position-compatible slot of the national squad, or -- none --
  * _careerAddIntlPlayerResult 1, for NationalTeamAddPlayer to keep him pending. */
+/* The role a starting place plays in the national team's tactic, as a player position (1 RB,
+ * 2 LB, 3 D, 4 RW, 5 LW, 6 M, 7 A): where the tactic puts that place on average over the 35 ball
+ * areas ("on the ball" left out). A byte's high nibble is across the pitch (0 the team's right,
+ * 14 its left), its low one the depth (0 its own goal, 15 the other) -- edit_tactics.c
+ * GetPlayerQuadrant / GetPlayerXYPositionFromQuadrant. Deep and wide is a back, deep and central
+ * a centre-back; wide in midfield a winger, central a midfielder; high up an attacker. Checked
+ * on every built-in tactic: 4-4-2 RB D D LB RW M M LW A A, 4-3-3 RB D D LB RW M A LW A A,
+ * 3-5-2's outside centre-backs D. `place` is the break position, 1..10. */
+static int32_t natSquadPlaceRole(uint16_t place)
+{
+    extern TeamFileEx _careerTeam;
+    if (place < 1 || place > 10)
+        return -1;
+    const TeamTactics *t = (const TeamTactics *)_teamTacticsTable[(int8_t)_careerTeam.team.tactics];
+    if (!t)
+        return -1;
+    const uint8_t *b = &t->positions[place - 1].positions[0][0];
+    int32_t sx = 0, sd = 0, n = 0;
+    for (int32_t i = 0; i < 35; i++) {
+        if (b[i] == 0xFF)
+            continue;
+        sx += b[i] >> 4;
+        sd += b[i] & 15;
+        n++;
+    }
+    if (!n)
+        return -1;
+    const int32_t x = sx * 10 / n, d = sd * 10 / n;       /* (tenths) */
+    const int32_t right = x <= 30, left = x >= 110;
+    if (d >= 95)
+        return 7;
+    if ((right || left) && d <= 58)
+        return right ? 1 : 2;
+    if (d < 45)
+        return 3;
+    return right ? 4 : left ? 5 : 6;
+}
+
 static void addInternationalPlayerChosen(TeamFileEx *teamEx, uint16_t selected)
 {
     _careerSquadScreenDidSelectPlayerFlag = 1;
@@ -7642,15 +7680,24 @@ static void addInternationalPlayerChosen(TeamFileEx *teamEx, uint16_t selected)
         return;
     }
 
-    /* Search for an empty, position-compatible slot in the career team */
+    /* Search for an empty, position-compatible slot in the career team. An outfielder looks
+     * three times (OpenSWOS, 2026-12-02): a free starting place whose role in the tactic is his
+     * position (natSquadPlaceRole), then a free bench row, then any free place as the original
+     * did -- so the eleven builds itself in the tactic's shape as the squad is picked, and a
+     * player already in the squad never moves. A keeper takes the original's first free one. */
     uint16_t dstSlot, dstFileIdx;
+    for (int16_t pass = srcPos == 0 ? 2 : 0; pass < 3; pass++)
     for (int16_t d7 = 0; d7 < 20; d7++) {
+        if ((pass == 0 && d7 >= 11) || (pass == 1 && d7 < 11))
+            continue;
         uint8_t *careerPlayer = GetPlayerInfoBreakPosition(
             &_careerTeam, (uint16_t)d7, &dstSlot, &dstFileIdx);
         PlayerFile *pf = (PlayerFile *)(careerPlayer + sizeof(TeamFile));
 
         /* Check if slot is empty (name starts with 0xFF) */
         if ((uint8_t)pf->playerName[0] != 0xFF)
+            continue;
+        if (pass == 0 && natSquadPlaceRole(dstSlot) != (int32_t)srcPos)
             continue;
 
         /* Position compatibility:
@@ -7686,7 +7733,7 @@ static void addInternationalPlayerChosen(TeamFileEx *teamEx, uint16_t selected)
         if (dstSlot >= 16) {
             volatile uint8_t *cmp = _currentMatchPlayers;
             uint16_t home = dstSlot;
-            for (uint16_t k = 0; k < dstSlot; k++) {
+            for (uint16_t k = pass == 1 ? 11 : 0; k < dstSlot; k++) {   /* (a bench pick: a bench row) */
                 /* (rows 1 and 12 are the keepers' and only theirs: an outfielder rotated into the
                  * first free row took them -- every outfield row below 16 is full when a call-up
                  * gets here, so that free row could only be a keeper's; the owner, 2026-11-28) */

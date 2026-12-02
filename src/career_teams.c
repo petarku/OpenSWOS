@@ -888,6 +888,23 @@ void LoadSomeEuroCup(uint8_t *whichCup)
  * the file it has just loaded, so loading per club unpacked a file a club -- 108 for the three
  * league phases, 24.5 s of a 2026-27 career's start on the Amiga. The records are copied out file
  * by file and appended afterwards, so the pool is the same as before, record for record. */
+static void (*s_loadProgress)(int32_t percent);
+static int32_t s_loadShown = -1, s_loadLo, s_loadHi;     /* (this call's share of the percent) */
+
+void CareerLoad_SetProgress(void (*fn)(int32_t percent))
+{
+    s_loadProgress = fn;
+    s_loadShown = -1;
+}
+
+void CareerLoad_Report(int32_t percent)
+{
+    if (s_loadProgress && percent != s_loadShown) {     /* (a redraw costs an A1200 a frame) */
+        s_loadShown = percent;
+        s_loadProgress(percent);
+    }
+}
+
 static void appendClubsLoadingEachFileOnce(const uint16_t *ids, int32_t count, uint16_t panicCode)
 {
     TeamFileEx *recs = (TeamFileEx *)malloc((uint32_t)count * sizeof(TeamFileEx));
@@ -909,10 +926,18 @@ static void appendClubsLoadingEachFileOnce(const uint16_t *ids, int32_t count, u
         return;
     }
     memset(done, 0, (uint32_t)count);
+    int32_t files = 0, loaded = 0;      /* (the files to unpack, for LOADING CAREER's percent) */
+    for (int32_t i = 0; i < count; i++) {
+        int32_t first = 1;
+        for (int32_t j = 0; j < i && first; j++)
+            first = (ids[j] >> 8) != (ids[i] >> 8);
+        files += first;
+    }
     for (int32_t i = 0; i < count; i++) {
         if (done[i])
             continue;
         const uint16_t file = (uint16_t)(ids[i] >> 8);
+        CareerLoad_Report(s_loadLo + (s_loadHi - s_loadLo) * loaded++ / (files ? files : 1));
         _skipLeagueNumbers = 1;             /* (a .TMD record is the file's: no league numbers) */
         LoadTeamFile(file);
         _skipLeagueNumbers = 0;
@@ -945,6 +970,8 @@ int32_t Career_LoadWorldEuropeTmd(void)
         _teamsLoaded = 0;
         for (int32_t k = 0; k < 3; k++) {
             const CompetitionCup *c = ko->cup[k];
+            s_loadLo = 5 + 28 * k;          /* (LOADING CAREER: 5..89% over the three) */
+            s_loadHi = 5 + 28 * (k + 1);
             uint16_t ids[256];
             int32_t n = 0;
             for (int32_t i = 0; i < c->header.teams && n < 256; i++)   /* (a list past 32 runs on after it) */
@@ -963,6 +990,8 @@ int32_t Career_LoadWorldEuropeTmd(void)
         for (int32_t k = 0; k < 3; k++)
             for (int32_t i = 0; i < LEAGUE_PHASE_CLUBS; i++)
                 ids[k * LEAGUE_PHASE_CLUBS + i] = TEAMID_PACK(cups[k].teamSeedList[i]);
+        s_loadLo = 5;                       /* (LOADING CAREER: 5..90%) */
+        s_loadHi = 90;
         appendClubsLoadingEachFileOnce(ids, 3 * LEAGUE_PHASE_CLUBS, 0x3445);
     }
     _teamsLoaded = 0;                           /* (the last one was loaded without them) */

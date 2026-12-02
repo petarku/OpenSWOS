@@ -40,6 +40,11 @@ void LoadSomeEuroCup(uint8_t *whichCup);
  * its league phases' 108 clubs, its team files' records (as the Mod's data\world05.tmd). 0 for
  * 96/97 or a world without league phases (then LoadSomeEuroCup, as before). */
 int32_t Career_LoadWorldEuropeTmd(void);
+/* A new career's start drawn as it goes (LOADING CAREER n%: career_init.c): `fn` told a percent
+ * as the start's team files are unpacked (most of a World 2026-27 start on the Amiga); NULL off.
+ * CareerLoad_Report tells it, when set. */
+void CareerLoad_SetProgress(void (*fn)(int32_t percent));
+void CareerLoad_Report(int32_t percent);
 void AppendTeamsToSelectionFromTmdOrTeamFile(uint16_t *out, uint16_t *teamIds, uint16_t count);
 void Career_TryAddRandomTeamByRegionToLists(void);
 void FatalError(void);

@@ -35,14 +35,18 @@ typedef struct {
  * the rows' name boxes are FIRST.. (choose() reads the row from the ordinal), COLS.. the rest,
  * three a row. */
 enum { ROWS = 12, FIRST = 3, PREV = FIRST + ROWS, NEXT, BACK, STATUS, HEAD, COLS = HEAD + 3,
-       ENTRIES = COLS + 3 * ROWS };
+       FILTER = COLS + 3 * ROWS, ENTRIES };
 /* Widths in the small font: "+ TRENT ALEXANDER-ARNOLD" is 136 px, a club of 16 W's 96, the
  * widest value "(euro)1.25M" 26 (measured 2026-12-01). */
 enum { NAME_X = 2, NAME_W = 142, POS_X = 146, POS_W = 20, VALUE_X = 168, VALUE_W = 30,
        CLUB_X = 200, CLUB_W = 102 };
 static Candidate *s_players;
 static int32_t s_count, s_capacity, s_failed, s_top, s_position;
-static char s_title[64], s_rows[ROWS][32], s_values[ROWS][16], s_status[80];
+static char s_title[64], s_rows[ROWS][32], s_values[ROWS][16], s_status[80], s_filterText[24];
+/* POSITION: ALL, or one position (0 G .. 7 A): the rows shown are s_view[0..s_shown), indices
+ * into s_players in their sorted order */
+static int32_t s_filter = -1, s_shown;
+static uint16_t *s_view;
 
 /* Packed menu commands, the same native-pointer layout as menu_data.c. */
 #pragma pack(push, 1)
@@ -162,22 +166,37 @@ static int32_t unavailable(const Candidate *c)
     return 0;
 }
 
+extern void *_playerPositionsStringTable[];     /* G RB LB D RW LW M A, as the game shows them */
+
+/* The rows the filter lets through, in the list's order. */
+static void filter_view(void)
+{
+    s_shown = 0;
+    if (!s_view)
+        return;
+    for (int32_t i = 0; i < s_count; i++)
+        if (s_filter < 0 || s_players[i].position == (uint8_t)s_filter)
+            s_view[s_shown++] = (uint16_t)i;
+}
+
 static void refresh(void)
 {
-    extern void *_playerPositionsStringTable[];     /* G RB LB D RW LW M A, as the game shows them */
     char country[18];
     copy_name(country, _careerTeam.team.teamName, 17);
     snprintf(s_title, sizeof s_title, "%s - ALL PLAYERS", country);
     _menuEntries[0].fg = (uintptr_t)s_title;
     _menuEntries[1].fg = (uintptr_t)(s_position ? "SORT: POSITION" : "SORT: VALUE (HIGH FIRST)");
+    snprintf(s_filterText, sizeof s_filterText, "POSITION: %s",
+             s_filter < 0 ? "ALL" : (const char *)_playerPositionsStringTable[s_filter]);
+    _menuEntries[FILTER].fg = (uintptr_t)s_filterText;
     for (int32_t i = 0; i < ROWS; i++) {
         MenuEntry *e = &_menuEntries[FIRST+i];
         MenuEntry *col = &_menuEntries[COLS + 3*i];
-        e->isInvisible = s_top+i >= s_count;
+        e->isInvisible = s_top+i >= s_shown;
         for (int32_t k = 0; k < 3; k++)
             col[k].isInvisible = e->isInvisible;
         if (e->isInvisible) continue;
-        const Candidate *c = &s_players[s_top+i];
+        const Candidate *c = &s_players[s_view[s_top+i]];
         int32_t picked = squad_slot(c) >= 0, injured = unavailable(c);
         snprintf(s_rows[i], sizeof s_rows[i], "%s%s", picked ? "+ " : injured ? "! " : "", c->name);
         FormatPlayerPriceText((uint16_t)(c->value < 0 ? 0 : c->value), (uint8_t *)s_values[i]);
@@ -190,21 +209,22 @@ static void refresh(void)
             col[k].bgColor = e->bgColor;
         e->isDisabled = injured && !picked;
         e->upEntry = i ? FIRST+i-1 : 1;
-        e->downEntry = i+1 < ROWS && s_top+i+1 < s_count ? FIRST+i+1 : BACK;
+        e->downEntry = i+1 < ROWS && s_top+i+1 < s_shown ? FIRST+i+1 : BACK;
     }
+    _menuEntries[1].downEntry = _menuEntries[FILTER].downEntry = s_shown ? FIRST : BACK;
     _menuEntries[PREV].isDisabled = s_top == 0;
-    _menuEntries[NEXT].isDisabled = s_top+ROWS >= s_count;
+    _menuEntries[NEXT].isDisabled = s_top+ROWS >= s_shown;
     snprintf(s_status, sizeof s_status, "%u/20 IN SQUAD   %u-%u OF %u   + SELECTED  ! UNAVAILABLE",
-             (unsigned)_careerNumPlayers, (unsigned)(s_count ? s_top+1 : 0),
-             (unsigned)(s_top+ROWS < s_count ? s_top+ROWS : s_count), (unsigned)s_count);
+             (unsigned)_careerNumPlayers, (unsigned)(s_shown ? s_top+1 : 0),
+             (unsigned)(s_top+ROWS < s_shown ? s_top+ROWS : s_shown), (unsigned)s_shown);
     _menuEntries[STATUS].fg = (uintptr_t)s_status;
 }
 
 static void choose(MenuEntry *e)
 {
     int32_t index = s_top + e->ordinal-FIRST;
-    if (index < 0 || index >= s_count) return;
-    const Candidate *c = &s_players[index];
+    if (index < 0 || index >= s_shown) return;
+    const Candidate *c = &s_players[s_view[index]];
     int32_t slot = squad_slot(c);
     if (slot >= 0) {
         Career_RemoveInternationalPlayersByMask((uint32_t)1 << slot);
@@ -223,11 +243,20 @@ static void sort(void)
 {
     s_position ^= 1;
     qsort(s_players, (uint32_t)s_count, sizeof *s_players, compare);
+    filter_view();
+    s_top = 0;
+    refresh(); DrawMenu();
+}
+/* POSITION: ALL -> G -> RB -> LB -> D -> RW -> LW -> M -> A -> ALL */
+static void filter(void)
+{
+    s_filter = s_filter >= 7 ? -1 : s_filter + 1;
+    filter_view();
     s_top = 0;
     refresh(); DrawMenu();
 }
 static void previous(void) { if (s_top >= ROWS) s_top -= ROWS; refresh(); DrawMenu(); }
-static void next(void) { if (s_top+ROWS < s_count) s_top += ROWS; refresh(); DrawMenu(); }
+static void next(void) { if (s_top+ROWS < s_shown) s_top += ROWS; refresh(); DrawMenu(); }
 
 static void entry(int32_t n, int16_t x, int16_t y, int16_t w, int16_t h,
                   char *text, void *action, int8_t up, int8_t down)
@@ -266,9 +295,12 @@ static int32_t build(void)
     if (kept())
         return 1;
     free(s_players);
+    free(s_view);
     s_players = NULL;
+    s_view = NULL;
     s_count = s_capacity = s_failed = s_position = 0;
-    if (Career_ForEachClub(visit, NULL) < 0 || s_failed) {
+    if (Career_ForEachClub(visit, NULL) < 0 || s_failed ||
+        !(s_view = malloc((uint32_t)(s_count ? s_count : 1) * sizeof *s_view))) {
         free(s_players); s_players = NULL;
         return 0;
     }
@@ -300,11 +332,15 @@ void NationalPlayerPool_Show(void)
         ShowErrorMenu((uint8_t *)"NOT ENOUGH MEMORY FOR PLAYER LIST");
         return;
     }
+    filter_view();                      /* (the filter is kept between opens, as the sort is) */
     s_menu.header = (MenuHeader){ refresh, refresh, NULL, 1 };
     s_menu.wide = MENU_MARK_WIDE_COORDS;
     s_menu.end = MENU_MARK_END_MENU;
     entry(0, 2,0,300,15,s_title,NULL,-1,-1);
-    entry(1, 52,19,200,11,"",sort,-1,s_count ? FIRST : BACK);
+    entry(1, 2,19,172,11,"",sort,-1,FIRST);
+    entry(FILTER, 178,19,124,11,s_filterText,filter,-1,FIRST);
+    s_menu.entry[1].nav.right = FILTER;
+    s_menu.entry[FILTER].nav.left = 1;
     entry(2, NAME_X,33,NAME_W,9,"PLAYER",NULL,-1,-1);
     entry(HEAD,   POS_X,33,POS_W,9,"POS",NULL,-1,-1);
     entry(HEAD+1, VALUE_X,33,VALUE_W,9,"VAL",NULL,-1,-1);
