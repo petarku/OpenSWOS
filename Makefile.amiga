@@ -259,6 +259,7 @@ else
 	@mkdir -p "$(dir $@)"
 endif
 	@elf2hunk $(OUT).elf $(OUT)
+	-@$(PYTHON) scripts/amiga/memory_budget.py $(OUT).elf || echo "*** memory_budget: WARNING -- see above (the A1200's 8 MB / 2 MB chip) ***"
 #ifdef WINDOWS
 #	@python $(CURDIR)/fix_hunk_relocs.py $(OUT).elf $(OUT)
 #else

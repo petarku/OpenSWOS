@@ -201,8 +201,8 @@ typedef struct { char id[40], label[40]; int32_t difficulty, state; } Item;    /
 static Cat     s_cats[24];
 static int32_t s_numCats, s_catPage;
 static char    s_cat[32];               /* the category being shown */
-enum { kItems = 1024 };
-static Item    s_items[kItems];
+enum { kItems = 1024, kListBuf = 1 << 17 };
+static Item   *s_items;                 /* (challenge_mem: kItems of them, while the screens are open) */
 static int32_t s_numItems, s_page;
 static char    s_sel[40];               /* the challenge on its page */
 static char    s_info[4096];
@@ -260,13 +260,41 @@ static void fetch_categories(void)
     }
 }
 
+/* The list's memory -- 128 KB for the service's text, 88 KB for its rows -- is the heap's while
+ * the challenges are open (screens), never the binary's: as static arrays they were 216 KB every
+ * player lost for the whole game on the Amiga, where an 8 MB A1200 has ~1 MB left for a career's
+ * save (2026-12-02, scripts/amiga/memory_budget.py). Out of memory: an empty list. */
+static char *s_listBuf;
+static void scn_free(void);             /* (the custom challenges' table, below) */
+
+static int32_t challenge_mem(void)
+{
+    if (!s_items)
+        s_items = (Item *)malloc(sizeof(Item) * kItems);
+    if (!s_listBuf)
+        s_listBuf = (char *)malloc(kListBuf);
+    return s_items && s_listBuf;
+}
+
+static void challenge_mem_free(void)
+{
+    free(s_items);
+    free(s_listBuf);
+    s_items = NULL;
+    s_listBuf = NULL;
+    s_numItems = 0;
+    scn_free();
+}
+
 static void fetch_list(void)
 {
-    static char buf[1 << 17];
     char args[96], esc[64];
     s_numItems = 0;
+    if (!challenge_mem())
+        return;
+    char *buf = s_listBuf;
     snprintf(args, sizeof args, "{\"category\":\"%s\"}", ModApi_JsonEscape(s_cat, esc, sizeof esc));
-    if (call("list", args, buf, sizeof buf) != 0)
+    if (call("list", args, buf, kListBuf) != 0)
         return;
     for (char *line = buf; line && *line && s_numItems < kItems;) {
         char *next = strchr(line, '\n');
@@ -1230,6 +1258,7 @@ typedef struct {
 } ScnRow;
 static ScnRow *s_scn;
 static int32_t s_numScn, s_scnState, s_infoState, s_scnPage;
+static void scn_free(void) { free(s_scn); s_scn = NULL; s_numScn = 0; }   /* (challenge_mem_free) */
 static int32_t s_scnSort = 4;   /* sort: 0 date .. 4 level -- by level, lowest first, unless chosen
                                  * (the user, 2026-11-25) */
 static int32_t s_scnLoad;              /* 1: CREATE -> LOAD, the player's own (OpenSWOS's challenges) */
@@ -2761,7 +2790,8 @@ static int32_t screens(const char *method, const char *args, char *out, uint32_t
         sync_poll();
     }
 #endif
-    show("swos2020/selectCategoryMenu");
+    show("swos2020/selectCategoryMenu");     /* (until its EXIT: every challenges screen is inside) */
+    challenge_mem_free();
     return 0;
 }
 

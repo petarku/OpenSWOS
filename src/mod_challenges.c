@@ -122,8 +122,8 @@ typedef struct {
     uint8_t  kitKnown;                  /* bit t: team t's is read (kit[t][0] 0xFF: it has none) */
 } Challenge;
 
-static Challenge *s_ch;                 /* (kMax of them, from the heap when the list is first wanted:
-                                         *  ~100 KB the Amiga keeps only while it is used) */
+static Challenge *s_ch;                 /* (kMax of them, from the heap when the list is first wanted,
+                                         *  given back when the challenges close: release) */
 static int32_t   s_count, s_loaded;
 
 /* ---- reading ---- */
@@ -2113,15 +2113,30 @@ static void result_tactics(void)        /* CHANGE TACTICS: again, by the PLAY MA
 
 static void none(void) {}
 static void ch_exit(void) { SetExitMenuFlag(); }
+/* The list, given back when the challenges close: 400 challenges are 445 KB of an 8 MB Amiga's
+ * ~1.3 MB left, more than a career's save could then find (2026-12-02). Nothing in it is unsaved
+ * by then -- a match's progress is written (save_progress) as it ends, the player's own as they
+ * are saved -- so the next visit reads it all again (load). */
+static void release(void)
+{
+    free(s_ch);
+    free(s_kept);
+    s_ch = NULL;
+    s_kept = NULL;
+    s_count = 0;
+    s_numKept = 0;
+    s_loaded = 0;
+}
+
 static void ch_open(void)
 {
     s_cat = -1;
     s_page = 0;
     /* a fork's own screens for them (SWOS United's, SWOS 2020's), when a mod offers them: they
      * read and play the challenges through the "challenges" service below */
-    if (ModApi_CallService("challenges-screens", "open", "{}", NULL, 0) == 0)
-        return;
-    ModApi_ShowMenu("challenges/challengesMenu");
+    if (ModApi_CallService("challenges-screens", "open", "{}", NULL, 0) != 0)
+        ModApi_ShowMenu("challenges/challengesMenu");
+    release();                          /* (either screens are closed: nothing of the list is needed) */
 }
 
 /* ---- the "challenges" service: the challenges for another mod's screens (docs/MODS.md §18) ----

@@ -1,0 +1,36 @@
+# The Amiga binary's own memory (scripts/amiga/memory_budget.py --update).
+# A new line here is memory every player loses for the whole game: say why in the commit.
+region chip 1602564    # 1565 KB
+region fast 6965757    # 6802 KB
+buffer chip (global) _pitchDatBuffer 557056    # 544 KB
+buffer chip (global) g_introChipRam 311296    # 304 KB
+buffer chip (global) _frontbufferBase 209664    # 205 KB
+buffer chip (global) _frontbufferBaseAlt 209664    # 205 KB
+buffer chip (global) _poolplyrDatBuffer 196608    # 192 KB
+buffer chip (global) _sfxInsBankBacking 196608    # 192 KB
+buffer chip player_face3.c s_pool 40960    # 40 KB
+buffer chip shirt_numbers.c s_planar 22528    # 22 KB
+buffer fast platform_amiga_stubs.c s_early_cache 1048576    # 1024 KB
+buffer fast (global) _pitchChunkyBuffer 591360    # 578 KB
+buffer fast pitch.c s_pitchTilesFast 547816    # 535 KB
+buffer fast uefa_coef.c s_rec 376200    # 367 KB
+buffer fast file_io.c s_rnc_scratch 262144    # 256 KB
+buffer fast player_looks.c s_var 245760    # 240 KB
+buffer fast (global) _hilFileBuffer 192254    # 188 KB
+buffer fast (global) _teamFileBuffer 177672    # 174 KB
+buffer fast (global) _rawAssetLoadBuffer 131072    # 128 KB
+buffer fast career_teams.c savedTeamsBackupBuffer 109442    # 107 KB
+buffer fast (global) _selectedTeams 109440    # 107 KB
+buffer fast (global) _tmdFileBuffer 109440    # 107 KB
+buffer fast (global) _currentMenu 90112    # 88 KB
+buffer fast (global) g_leagueStages 46320    # 45 KB
+buffer fast match_sim.c s_priceMemo 40960    # 40 KB
+buffer fast player_looks.c s_raw 40960    # 40 KB
+buffer fast (global) CT_OUT 26820    # 26 KB
+buffer fast (global) CT_IN 21256    # 21 KB
+buffer fast (global) g_uefaCoef 20858    # 20 KB
+buffer fast (global) _goalBase 19000    # 19 KB
+buffer fast (global) _careerForeignMarketPlayers 18144    # 18 KB
+buffer fast (global) s_swos_stack 16384    # 16 KB
+buffer fast world_conti.c E 16384    # 16 KB
+buffer fast world_cups.c s_real 16384    # 16 KB

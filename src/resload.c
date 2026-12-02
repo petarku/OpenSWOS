@@ -419,6 +419,7 @@ uint8_t KBHook(void) { return 0; }
 #define MODE_OLDFILE   1005u
 #define MODE_NEWFILE   1006u
 #define MEMF_PUBLIC    1u
+#define MEMF_REVERSE   (1u << 18)   /* (V36: from the top of the free memory) */
 #define MEMF_FAST      4u
 #define DOS_FIB        2u
 #define ACCESS_READ    (-2)
@@ -1505,7 +1506,11 @@ uint8_t *AllocMemAny(uint32_t sz)
 {
     uint8_t *p;
     if (whd()) p = (uint8_t *)whd_alloc(sz);
-    else p = (uint8_t *)os_AllocMem(sz, MEMF_PUBLIC);
+    /* A big block from the TOP of memory, the small ones from the bottom: a big one is mostly a
+     * screen's or a file's, given back soon, and taken below the small ones the game keeps for good
+     * (a menu loaded while it was there) it leaves a hole under them when it goes -- after the
+     * challenges a career's ~0.9 MB load found 834 KB in one piece of 1.28 MB free (2026-12-02). */
+    else p = (uint8_t *)os_AllocMem(sz, sz >= 0x10000 ? MEMF_PUBLIC | MEMF_REVERSE : MEMF_PUBLIC);
 #ifdef SWOS_ALLOC_TRACE
     alloc_trace_add(p, sz, g_allocTraceRa ? g_allocTraceRa : __builtin_return_address(0));
     g_allocTraceRa = 0;
