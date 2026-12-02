@@ -469,6 +469,13 @@ void BlitterCopyOverlayToScreen(void)
  * Input: d0=color, d1=x, d2=y, d3=width, d4=height
  * Reorders to: x, y, w, h, color, buffer
  * ================================================================ */
+#ifdef SWOS_SDL_BUILD
+/* The entry whose box is being drawn: its "pc_gradient_dx" (menu_extras.c), for a mod that shades the
+ * box (dosmenus, through MenuSystem_FillGradientDx while it is told of the box). 0 outside an entry. */
+static int32_t s_fillGradientDx;
+int32_t MenuSystem_FillGradientDx(void) { return s_fillGradientDx; }
+#endif
+
 __attribute__((used, externally_visible))
 void DrawMenuItemBackground(uint16_t color, uint16_t x, uint16_t y, uint16_t w, uint16_t h)
 {
@@ -999,6 +1006,12 @@ void DrawMenuItem(MenuEntry *entry)
 
     /* ---- Background rendering ---- */
     bg = entry->background;
+#ifdef SWOS_SDL_BUILD
+    {
+        extern int32_t MenuExtras_PcGradientDx(const MenuEntry *ent);
+        s_fillGradientDx = MenuExtras_PcGradientDx(entry);
+    }
+#endif
 
     if (bg != NO_BACKGROUND) {
         if (bg == ENTRY_FRAME_AND_BACK_COLOR) {
@@ -1288,6 +1301,9 @@ fg_text_common:
     }
 
 post_draw_callback:
+#ifdef SWOS_SDL_BUILD
+    s_fillGradientDx = 0;               /* (the entry's box is drawn: lines and boxes after are no entry's) */
+#endif
     if (entry->afterDrawCb != 0) {
         CallMenuOnSelect((void *)entry->afterDrawCb, entry);
     }
@@ -2156,6 +2172,7 @@ void MenuProc(void)
 #ifdef SWOS_SDL_BUILD
     { extern void MenuMouse_Frame(void); MenuMouse_Frame(); }            /* the mouse (menu_mouse.c) */
     { extern void CareerAutopilot_Tick(void); CareerAutopilot_Tick(); }  /* --career-golden */
+    { extern void KitArt_DumpTick(void); KitArt_DumpTick(); }            /* SWOS_DUMP_KITS (kit_art.c) */
     { extern void ModMatch_TestFriendlyTick(void); ModMatch_TestFriendlyTick(); }  /* SWOS_TEST_FRIENDLY */
     { extern void SettingsMenus_MenuFrame(void); SettingsMenus_MenuFrame(); }  /* F6 quick save (settings_menus.c) */
 #endif

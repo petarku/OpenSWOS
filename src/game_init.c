@@ -5,6 +5,7 @@
  */
 #include "challenge_cup.h"
 #ifdef SWOS_SDL_BUILD
+#include "dos_mode.h"
 #include <stdlib.h>
 #endif
 #include "player_looks.h"
@@ -150,6 +151,12 @@ void InitTeamsData(void)
     _goalOut = 0;
     _gameNotInProgressCounterWriteOnly = 0;
     _fireBlocked = 0;
+    /* The Xbox 360 game's InitTeamsData (0x8218C028) starts the teams' turns over:
+     * the second half's first turn is the top team's again. */
+    if (_gGameplayStyle == GAMEPLAY_XBLA) {
+        extern uint16_t _teamSwitchCounter;
+        _teamSwitchCounter = 0;
+    }
     _lastTeamPlayedBeforeBreak = (TeamGeneralInfo *)0;
     _stoppageTimerTotal = 0;
     _stoppageTimerActive = 0;
@@ -1099,6 +1106,18 @@ void InitAndPlayGame(TeamFileEx *team1, TeamFileEx *team2) {
 #endif
     ChallengeCup_TakeMatchRules();
     { extern void ModMatch_TieRules(void); ModMatch_TieRules(); }   /* a mod's match's (mod_match.c) */
+    {
+        /* A recording of a competition's match (replay_test.c): not a friendly, and the
+         * pitch flag its skill roll was made with. */
+        extern int ReplayTest_Competition(int *pitchFlag, int *cards);
+        int pitchFlag = 1, cards = 0;
+        if (ReplayTest_Competition(&pitchFlag, &cards)) {
+            _isGameFriendly = 0;
+            InitializeInGameTeamsAndStartGame((int16_t)pitchFlag, (int16_t)_minSubstitutes,
+                (int16_t)_maxSubstitutes, (int16_t)cards, -1, &team1->team, &team2->team);
+            goto done;
+        }
+    }
 
     /* d0=1, d1=minSubs, d2=maxSubs, d3=0, d7=-1, a1=team1, a2=team2 */
     InitializeInGameTeamsAndStartGame(1, (int16_t)_minSubstitutes,

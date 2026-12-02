@@ -410,7 +410,11 @@ store:
  * ================================================================== */
 static void placeBallOnDivingKeeper(Sprite *gkSprite, int16_t yOff)
 {
-    if (_gDosKeepers) {         /* the DOS keeper: DOS, and XBOX (dos_mode.h) */
+    /* The Xbox 360 game has the PC game's keeper and the Amiga's move here: its
+     * memory is big-endian again, so the long at x's integer word is x and x's
+     * fraction (measured: the ball takes the keeper's x fraction and keeps its
+     * own y fraction). */
+    if (_gDosKeepers && _gGameplayStyle != GAMEPLAY_XBLA) {     /* the DOS keeper: DOS, and XBOX (dos_mode.h) */
         _ballSprite.x.s.i    = gkSprite->x.s.i;
         _ballSprite.y.s.frac = gkSprite->y.s.frac;
     } else {
@@ -796,9 +800,9 @@ has_picture:
 
     upper_crossbar:
         {
-            /* Check if ball is going up (deltaZ fractional part) */
-            int32_t dzFull = ball->z.raw; /* full 32-bit Z */
-            int16_t dzHigh = (int16_t)(dzFull >> 16);
+            /* The height before this frame's move (D7 in the PC game's UpdateBall, the
+             * Xbox 360 game's too): a ball that only now went above the bar stops on it. */
+            int16_t dzHigh = (int16_t)(savedZ >> 16);
             if (dzHigh <= 15) {
                 /* Slow stop on crossbar */
                 ball->deltaZ.raw = (int32_t)1;
@@ -821,8 +825,7 @@ has_picture:
 
     lower_crossbar:
         {
-            int32_t dzFull = ball->z.raw;
-            int16_t dzHigh = (int16_t)(dzFull >> 16);
+            int16_t dzHigh = (int16_t)(savedZ >> 16);     /* (as above) */
             if (dzHigh <= 15) {
                 ball->deltaZ.raw = (int32_t)1;
                 ball->speed = (int16_t)0;

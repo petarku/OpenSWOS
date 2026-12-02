@@ -20,6 +20,7 @@
 #include "kit_variants.h"
 #include "player_looks.h"
 #include "save_format_json.h"
+#include "team_packs.h"
 #include "mjson.h"
 #include "game_types.h"
 #include "endian_helpers.h"
@@ -4430,6 +4431,10 @@ int DataJson_CountryHasTeamFile(int countryNum)
 {
     char team_file[128], rel[32], found[1024];
     int jlen = 0;
+#ifdef SWOS_SDL_BUILD
+    if (TeamPacks_Memory(countryNum, NULL))
+        return 1;
+#endif
     char *jj = dj_slurp_country_teams(countryNum, team_file, (int)sizeof team_file, &jlen);
     if (jj) {
         free(jj);
@@ -4447,6 +4452,20 @@ int DataJson_LoadTeamFileForCountry(int countryNum, unsigned char *teamFileBuf, 
 {
     char team_file[128];
     int jlen = 0;
+#ifdef SWOS_SDL_BUILD
+    {   /* a pack held in memory (include/team_packs.h): its records as they are */
+        int32_t held = 0;
+        const struct TeamFileEx *teams = TeamPacks_Memory(countryNum, &held);
+        if (teams) {
+            const int n = held < maxTeams ? held : maxTeams;
+            memcpy(teamFileBuf + 2, teams, (size_t)n * sizeof(TeamFileEx));
+            for (int t = 0; t < n; t++)
+                KitVariants_NormaliseTeam((struct TeamFile *)(teamFileBuf + 2 + (size_t)t * sizeof(TeamFileEx)));
+            *(unsigned short *)teamFileBuf = (unsigned short)n;
+            return n;
+        }
+    }
+#endif
     char *jj = dj_slurp_country_teams(countryNum, team_file, (int)sizeof team_file, &jlen);
     if (!jj)
         return -1;
@@ -7523,8 +7542,13 @@ int16_t SaveJson_WriteCareer(uint8_t *filename)
             for (uint16_t i = 0; i < nrows; i++) {
                 DIYTeamStats *r = diy_ovr_row((DIYCompetitionEx *)stage, i);
                 if (i > 0) json_out_emit(",", 1, &out);
+                if (r->teamSelOffset != (int32_t)i)     /* (a row not its own team's: kept, see the load) */
+                    mjson_printf(json_out_emit, &out, "{%Q:%d,", "id",
+                                 (int)diy_teamseloffset_to_identity(r->teamSelOffset));
+                else
+                    json_out_emit("{", 1, &out);
                 mjson_printf(json_out_emit, &out,
-                    "{%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u}",
+                    "%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u}",
                     "gp",  (unsigned)r->gamesPlayed,
                     "w",   (unsigned)r->wins,
                     "d",   (unsigned)r->draws,
@@ -8042,6 +8066,37 @@ int16_t SaveJson_WriteCareer(uint8_t *filename)
         wp_emit_u16(&out, "r3_semi_winners", g_natOfc.r3Semi, 2);
         json_out_emit("}", 1, &out);
     }
+    if (g_natCupq.season != 0xFF || g_natCupq.gcSeason != 0xFF) {
+        mjson_printf(json_out_emit, &out, ",\n  %Q:{%Q:%d,%Q:%d,%Q:%d,%Q:%d,%Q:%d,%Q:%d,%Q:%d,%Q:%d,%Q:%d,%Q:%d,%Q:%d",
+                     "national_cup_qualifying", "season", (int)g_natCupq.season, "cup", (int)g_natCupq.cup,
+                     "coach_r1", (int)g_natCupq.coachR1, "mine", (int)g_natCupq.mine, "done", (int)g_natCupq.done,
+                     "in", (int)g_natCupq.in, "groups", (int)g_natCupq.groups, "ties", (int)g_natCupq.ties,
+                     "legs", (int)g_natCupq.legs, "field_n", (int)g_natCupq.nField,
+                     "gold_cup_season", (int)g_natCupq.gcSeason);
+        wp_emit_u16(&out, "r1", g_natCupq.r1, CUPQ_R1);
+        wp_emit_u16(&out, "r1_winners", g_natCupq.r1Win, CUPQ_R1 / 2);
+        wp_emit_u16(&out, "groups_teams", &g_natCupq.grp[0][0], CUPQ_MAXG * 4);
+        wp_emit_u16(&out, "field", g_natCupq.field, CUPQ_FIELD);
+        wp_emit_u16(&out, "gold_cup_six", g_natCupq.gcSix, 6);
+        json_out_emit("}", 1, &out);
+    }
+    if (g_natNl.init) {
+        mjson_printf(json_out_emit, &out, ",\n  %Q:{%Q:%d,%Q:%d,%Q:%d,%Q:%d,%Q:%d",
+                     "national_nations_league", "season", (int)g_natNl.season, "mine", (int)g_natNl.mine,
+                     "done", (int)g_natNl.done, "coach_stage", (int)g_natNl.coachStage,
+                     "winner", (int)g_natNl.winner);
+        wp_emit_u16(&out, "leagues", g_natNl.lg, NL_TEAMS);
+        wp_emit_u16(&out, "groups_teams", &g_natNl.grp[0][0], NL_GROUPS * 4);
+        wp_emit_u16(&out, "quarter_finals", g_natNl.qf, 8);
+        wp_emit_u16(&out, "qf_winners", g_natNl.qfWin, 4);
+        wp_emit_u16(&out, "sf_winners", g_natNl.sfWin, 2);
+        wp_emit_u16(&out, "table_teams", &g_natNl.tabTeam[0][0], NL_GROUPS * 4);
+        wp_emit_u8(&out, "table_played", &g_natNl.tabPl[0][0], NL_GROUPS * 4);
+        wp_emit_u8(&out, "table_for", &g_natNl.tabGf[0][0], NL_GROUPS * 4);
+        wp_emit_u8(&out, "table_against", &g_natNl.tabGa[0][0], NL_GROUPS * 4);
+        wp_emit_u8(&out, "table_points", &g_natNl.tabPts[0][0], NL_GROUPS * 4);
+        json_out_emit("}", 1, &out);
+    }
     if (g_natRestTie.state)
         mjson_printf(json_out_emit, &out, ",\n  %Q:{%Q:%d,%Q:%d,%Q:%d,%Q:%d}", "national_rest_tie",
                      "kind", (int)g_natRestTie.kind, "stage", (int)g_natRestTie.stage,
@@ -8052,9 +8107,15 @@ int16_t SaveJson_WriteCareer(uint8_t *filename)
         mjson_printf(json_out_emit, &out, ",\n  %Q:[", "retired_rows");
         for (int i = 0; i < RetiredRows_Count(); i++) {
             uint8_t sl, se, ky; const char *ln, *sn;
-            if (RetiredRows_At(i, &sl, &se, &ky, &ln, &sn))
-                mjson_printf(json_out_emit, &out, "%s[%d,%d,%d,%Q,%Q]", i ? "," : "",
-                             (int)sl, (int)se, (int)ky, ln, sn);
+            if (RetiredRows_At(i, &sl, &se, &ky, &ln, &sn)) {
+                const int32_t kd = RetiredRows_KindAt(i);    /* (its contest's type: only when known) */
+                if (kd != 0xFF)
+                    mjson_printf(json_out_emit, &out, "%s[%d,%d,%d,%Q,%Q,%d]", i ? "," : "",
+                                 (int)sl, (int)se, (int)ky, ln, sn, (int)kd);
+                else
+                    mjson_printf(json_out_emit, &out, "%s[%d,%d,%d,%Q,%Q]", i ? "," : "",
+                                 (int)sl, (int)se, (int)ky, ln, sn);
+            }
         }
         json_out_emit("]", 1, &out);
     }
@@ -8644,7 +8705,14 @@ static void apply_semantic_load(const char *src, int src_size)
                     mjson_get_long(e, el, "$.ga",  &ga);
                     mjson_get_long(e, el, "$.pts", &pts);
                     DIYTeamStats *r = diy_ovr_row(stage, i);
-                    r->teamSelOffset = (int32_t)i; /* identity = selTeamsPtr team index i (step-4 phase 3) */
+                    /* identity = selTeamsPtr team index i (step-4 phase 3) -- unless the row says
+                     * otherwise: a drawn tournament's group rows (World 2026-27's Euro, World Cup and
+                     * continental cups) are not in team order, and taking them as such put a group's
+                     * results against other teams after a load (2026-12-01). Written only then, so a
+                     * save whose rows are in order is as before. */
+                    long id = (long)i;
+                    mjson_get_long(e, el, "$.id", &id);
+                    r->teamSelOffset = diy_identity_to_teamseloffset((int32_t)id);
                     r->gamesPlayed  = (uint16_t)gp;
                     r->wins         = (uint16_t)w;
                     r->draws        = (uint16_t)d;
@@ -9506,6 +9574,42 @@ static void apply_semantic_load(const char *src, int src_size)
             wp_load_u16(o, ol, "$.qualified", g_natAfc.qual, 2 * AFC_R3G + AFC_R4G);
             wp_load_u16(o, ol, "$.r5", g_natAfc.r5, 2);
         }
+        if (mjson_find(src, src_size, "$.national_nations_league", &o, &ol) == MJSON_TOK_OBJECT) {
+            g_natNl.init = 1;
+            if (mjson_get_long(o, ol, "$.season", &v) > 0) g_natNl.season = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.mine", &v) > 0) g_natNl.mine = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.done", &v) > 0) g_natNl.done = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.coach_stage", &v) > 0) g_natNl.coachStage = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.winner", &v) > 0) g_natNl.winner = (uint16_t)v;
+            wp_load_u16(o, ol, "$.leagues", g_natNl.lg, NL_TEAMS);
+            wp_load_u16(o, ol, "$.groups_teams", &g_natNl.grp[0][0], NL_GROUPS * 4);
+            wp_load_u16(o, ol, "$.quarter_finals", g_natNl.qf, 8);
+            wp_load_u16(o, ol, "$.qf_winners", g_natNl.qfWin, 4);
+            wp_load_u16(o, ol, "$.sf_winners", g_natNl.sfWin, 2);
+            wp_load_u16(o, ol, "$.table_teams", &g_natNl.tabTeam[0][0], NL_GROUPS * 4);
+            wp_load_u8(o, ol, "$.table_played", &g_natNl.tabPl[0][0], NL_GROUPS * 4);
+            wp_load_u8(o, ol, "$.table_for", &g_natNl.tabGf[0][0], NL_GROUPS * 4);
+            wp_load_u8(o, ol, "$.table_against", &g_natNl.tabGa[0][0], NL_GROUPS * 4);
+            wp_load_u8(o, ol, "$.table_points", &g_natNl.tabPts[0][0], NL_GROUPS * 4);
+        }
+        if (mjson_find(src, src_size, "$.national_cup_qualifying", &o, &ol) == MJSON_TOK_OBJECT) {
+            if (mjson_get_long(o, ol, "$.season", &v) > 0) g_natCupq.season = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.cup", &v) > 0) g_natCupq.cup = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.coach_r1", &v) > 0) g_natCupq.coachR1 = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.mine", &v) > 0) g_natCupq.mine = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.done", &v) > 0) g_natCupq.done = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.in", &v) > 0) g_natCupq.in = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.groups", &v) > 0) g_natCupq.groups = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.ties", &v) > 0) g_natCupq.ties = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.legs", &v) > 0) g_natCupq.legs = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.field_n", &v) > 0) g_natCupq.nField = (uint8_t)v;
+            if (mjson_get_long(o, ol, "$.gold_cup_season", &v) > 0) g_natCupq.gcSeason = (uint8_t)v;
+            wp_load_u16(o, ol, "$.r1", g_natCupq.r1, CUPQ_R1);
+            wp_load_u16(o, ol, "$.r1_winners", g_natCupq.r1Win, CUPQ_R1 / 2);
+            wp_load_u16(o, ol, "$.groups_teams", &g_natCupq.grp[0][0], CUPQ_MAXG * 4);
+            wp_load_u16(o, ol, "$.field", g_natCupq.field, CUPQ_FIELD);
+            wp_load_u16(o, ol, "$.gold_cup_six", g_natCupq.gcSix, 6);
+        }
         if (mjson_find(src, src_size, "$.national_ofc", &o, &ol) == MJSON_TOK_OBJECT) {
             if (mjson_get_long(o, ol, "$.season", &v) > 0) g_natOfc.season = (uint8_t)v;
             if (mjson_get_long(o, ol, "$.done", &v) > 0) g_natOfc.done = (uint8_t)v;
@@ -9548,7 +9652,10 @@ static void apply_semantic_load(const char *src, int src_size)
                     continue;
                 if (mjson_get_string(rr + vo, vl, "$[4]", sn, (int)sizeof sn) <= 0)
                     sn[0] = 0;
-                RetiredRows_Add((uint8_t)f[0], (uint8_t)f[1], (uint8_t)f[2], ln, sn[0] ? sn : ln);
+                long kd = 0xFF;                 /* (its contest's type: a save before 2026-12-01 has none) */
+                mjson_get_long(rr + vo, vl, "$[5]", &kd);
+                RetiredRows_AddKind((uint8_t)f[0], (uint8_t)f[1], (uint8_t)f[2], ln, sn[0] ? sn : ln,
+                                    (uint8_t)(kd >= 0 && kd <= 2 ? kd : 0xFF));
             }
         }
     }
@@ -10455,8 +10562,13 @@ static int16_t write_competition_buf(uint8_t *filename, const char *kind)
             for (uint16_t i = 0; i < nrows; i++) {
                 DIYTeamStats *r = diy_ovr_row((DIYCompetitionEx *)stage, i);
                 if (i > 0) json_out_emit(",", 1, &out);
+                if (r->teamSelOffset != (int32_t)i)     /* (a row not its own team's: kept, see the load) */
+                    mjson_printf(json_out_emit, &out, "{%Q:%d,", "id",
+                                 (int)diy_teamseloffset_to_identity(r->teamSelOffset));
+                else
+                    json_out_emit("{", 1, &out);
                 mjson_printf(json_out_emit, &out,
-                    "{%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u}",
+                    "%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u,%Q:%u}",
                     "gp",  (unsigned)r->gamesPlayed,
                     "w",   (unsigned)r->wins,
                     "d",   (unsigned)r->draws,
@@ -10747,7 +10859,9 @@ static int16_t load_competition_mem(const uint8_t *src, uint32_t src_size, const
                     mjson_get_long(e, el, "$.ga",  &ga);
                     mjson_get_long(e, el, "$.pts", &pts);
                     DIYTeamStats *r = diy_ovr_row(stage, i);
-                    r->teamSelOffset = (int32_t)i; /* identity = selTeamsPtr team index i (step-4 phase 3) */
+                    long id = (long)i;  /* (a row not in team order says which: see the career's loader) */
+                    mjson_get_long(e, el, "$.id", &id);
+                    r->teamSelOffset = diy_identity_to_teamseloffset((int32_t)id);
                     r->gamesPlayed  = (uint16_t)gp;
                     r->wins         = (uint16_t)w;
                     r->draws        = (uint16_t)d;

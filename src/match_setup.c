@@ -264,7 +264,9 @@ static void stopPlayers(TeamGeneralInfo *team)
          * in PL_HAPPY and PL_SAD, and on the frame `PlayersLeavingPitch` runs
          * the reference keeps their destinations while we reset every one of
          * them to the player's own position (docs/TESTS.md). */
-        if (_gDosGameplay)
+        /* (The Xbox 360 game is the PC game's here: at its final whistle the
+         * celebrating and the dejected keep their destinations.) */
+        if (_gDosGameplay || _gGameplayStyle == GAMEPLAY_XBLA)
             stops = (state == PL_NORMAL);
         else
             stops = (state == PL_HAPPY || state == PL_SAD || state == PL_NORMAL);
@@ -642,7 +644,7 @@ void GameOver(void)
      * which way round it goes: playa-10095214 jumps to 80.75 at f21888 on a
      * plain league match, where this test would have said 16. */
     int16_t viewY = 80;
-    if (!_gDosGameplay && _trainingGame == 0) {
+    if (!_gDosGameplay && _gGameplayStyle != GAMEPLAY_XBLA && _trainingGame == 0) {   /* (the Xbox 360 game: as DOS) */
         viewY = 16;
     }
     ReplayUpdateCameraAndSwapBuffers(viewX, viewY);
@@ -916,6 +918,11 @@ void InitGameRestoreTeams(void)
     /* Pick player card chance from table based on game length */
     uint16_t lenIdx = _gameLengthInGame;
     uint16_t *cardChanceTable = (uint16_t *)_playerCardChancesPerGameLength[lenIdx];
+    {   /* a recording that says where Rand stood here (replay_test.c) */
+        extern int ReplayTest_RandBefore(uint8_t *seed, uint8_t *index, uint8_t *key);
+        extern uint8_t _seed, _randXorIndex, _randXorKey;
+        (void)ReplayTest_RandBefore(&_seed, &_randXorIndex, &_randXorKey);
+    }
     uint8_t r = Rand();
     _playerCardChance = cardChanceTable[(r & 0x1E) >> 1];
 
@@ -945,6 +952,11 @@ void InitGameRestoreTeams(void)
     }
 #endif
     _gameRandValue = Rand();
+    {   /* a recording that says what the match drew here (replay_test.c) */
+        extern int ReplayTest_KickOffDraw(int which);
+        int recorded = ReplayTest_KickOffDraw(0);
+        if (recorded >= 0) _gameRandValue = (uint16_t)recorded;
+    }
 
     /* Apply tactics for both teams */
     ApplyTeamTactics((uint8_t *)&_topTeamInGame);
@@ -964,6 +976,12 @@ void InitGameRestoreTeams(void)
     /* Random teamPlayingUp and teamStarting */
     _teamPlayingUp = (uint16_t)((Rand() & 1) + 1);
     _teamStarting = (uint16_t)((Rand() & 1) + 1);
+    {
+        extern int ReplayTest_KickOffDraw(int which);
+        int up = ReplayTest_KickOffDraw(1), starting = ReplayTest_KickOffDraw(2);
+        if (up >= 0) _teamPlayingUp = (uint16_t)up;
+        if (starting >= 0) _teamStarting = (uint16_t)starting;
+    }
     { extern void ModMatch_Sides(void); ModMatch_Sides(); }   /* a mod's match's own sides (mod_match.c) */
 
     /* Set time delta from game length table */
@@ -1008,6 +1026,8 @@ apply_palette_and_pitch:
 
     /* Clear substitution and goalkeeper replacement counts */
     _team1NumSubs = 0;
+    XblaBenchRepeatReset();
+    XblaView_Reset();
     _team2NumSubs = 0;
     _team1GoalkeeperReplaced = 0;
     _team2GoalkeeperReplaced = 0;

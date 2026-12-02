@@ -619,6 +619,11 @@ static int32_t fr_list(TeamFileEx *team, uint8_t **list, uint16_t *count)
 
 static PlayerFile *fr_player(TeamFileEx *team, int16_t idx)
 {
+    /* The career club's own players 17.. are ITS reserves, after its team in memory, as GetPlayer
+     * reads them -- never the world's squad extras of the club it was (a reserve goalkeeper in goal
+     * read as that club's extra outfielder: no PLAY MATCH, Torreense save 2026-12-01). */
+    if (team == &_careerTeam || team == &_currentTeam)
+        return &team->players[idx];
     if (idx >= 16) {
         PlayerFile *x = SquadExtras_BenchRecord(PACK_BE_U16(team->team.countryNumber, team->team.teamOrdinal),
                                                 (uint16_t)idx);
@@ -2124,7 +2129,16 @@ check_tertiary_winner:
     if (_tertiaryCompetitionPtr != 0 &&
         _selTeamNumber == _tertiaryCompetitionContextBuf.tourn.header.winnerTeam &&
         comp_id((void *)_tertiaryCompetitionPtr) != COMPID_friendly) {  /* non-NULL: guarded by && above */
-        _leagueTitleBonusActive = 1;
+        /* World 2026-27 puts the World Cup and the Euro a coach qualified for in the third slot
+         * (nat_qual.c / nat_wcq.c / nat_wcrest.c NatQual_IntoSeason): their own trophies, not the
+         * slot's cup's (the owner, 2026-12-01: Australia's World Cup showed the small silver cup) */
+        const uint8_t terId = comp_id((void *)_tertiaryCompetitionPtr);
+        if (terId == COMPID_worldCup2)
+            _wonWorldCup = 1;
+        else if (comp_is_continental_cup(terId))
+            _wonContinentalCup = 1;
+        else
+            _leagueTitleBonusActive = 1;
     }
 
     /* Check quaternary (Euro cups) */

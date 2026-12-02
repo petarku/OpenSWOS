@@ -844,7 +844,7 @@ SWOS 2020's challengeGame0Extras / checkSpeedrunWinningCondition): MODES -> SPEE
 targets with their best times -- 1 GOAL, HEADER, 3 GOALS, TACKLE, 10 GOALS, YELLOW CARD, MATCH,
 RED CARD. A target, the team screen (yours is the one you play), a 3-minute match on a normal pitch,
 your team kicking off; the clock is the match's FRAMES from kick-off (SWOS 2020 kept wall-clock
-seconds), shown in seconds at the style's rate (`ModApi_FrameRate`: Amiga 50, DOS 70, XBOX 60). The
+seconds), shown in seconds at the style's rate (`ModApi_FrameRate`: Amiga 50, DOS 70, XBLA 60). The
 target met ends the match (`ModApi_EndMatch`); the final whistle without it fails (MATCH: win it).
 Then YOUR TIME, YOUR BEST, PLAYED and TRY AGAIN (`ModApi_ChosenAgain`: the same two teams) or EXIT.
 The records are JSON of named fields (the owner: JSON is our format for data),
@@ -1463,7 +1463,7 @@ so `scripts/check_netplay_compat.sh` and the rigs see the game unchanged.
 | `pitchselect` (modes) | SELECT PITCH (menu.cpp showPitchSelectMenu) | PLAY MATCH (first player's screen, not VIEW RESULT or training) asks PITCH 1-5, TRAINING PITCH or RANDOM (1-5). Its menu `bin/mods/pitchselect/data_json/menus/pitchselect/selectPitchMenu.json`, imported from selectPitchNonWidescreen.mnu. The pitch preview beside the list is not drawn | no | `SWOS_PITCHSELECT_TEST=1..6` |
 | `netstats` (cosmetic) | F7 frame-fairness strip (mpgame.cpp drawImGui, ConnectionQualityTracker) | online: rollback timeline, balance bar, advantage, jitter, why it warns; F7 (a hotkey) cycles WHEN POOR / ALWAYS / NEVER (`[mod.netstats] show`) | yes | `SWOS_NETSTATS_TEST=1` prints at a live match's end (not run headless) |
 | `src/match_chat.c` | CHAT WINDOW SCALE (F11/F12), AUTO CLOSE CHATBOX | `[chat] scale` 0..8 (1x .. 5x), Page Up / Page Down in an online match (F11/F12 are screenshots here); `[chat] auto_close` 1..5 s (was a fixed 6) | 1x, 5 s | `--chat-selftest` |
-| `scoreboard` (cosmetic) | `--new-scoreboard=1..4` (the clock + score corner, showTeamIcons) | the clock, both kits and the score on a darkened box at a corner (`[mod.scoreboard] corner`: top-left, top-right, bottom-left, bottom-right); the game's clock not drawn; at the top left the player's name 7 lower | no | `SWOS_MOD_MATCH_TEST=1 SWOS_SCOREBOARD_TEST=1` |
+| `scoreboard` (cosmetic) | `--new-scoreboard=1..4` (the clock + score corner, showTeamIcons) | the clock, both kits and the score on a darkened box at a corner (`[mod.scoreboard] corner`: top-left, top-right, bottom-left, bottom-right); the game's clock not drawn; at the top left the player's name 7 lower; the score is THIS match's, and in a second leg (an online two-leg cup, a challenge's) the tie's aggregate follows it in the box, "2-1 AGG" (since 2026-12-02: the board used to show the aggregate, so a second leg started at the first's end score) | no | `SWOS_MOD_MATCH_TEST=1 SWOS_SCOREBOARD_TEST=1` |
 | `display2020` (cosmetic; launcher options, agent B) | `--new-show-result`, `--remove-darken-banner` (render.cpp showTeamIconsLarge, drawDarkenRect) | Playaveli's SWOS United mod, same slug and uuid: `[mod.display2020] kits` (each side's kit under its name on the result) and `band` = smooth / game / off (the result band evenly darkened, the game's grid, none); its scoreboard is the `scoreboard` mod's. Also rows on SETTINGS -> DISPLAY (docs/SETTINGS.md) | no | `SWOS_MODS_ENABLED=display2020 SWOS_MOD_MATCH_TEST=1 SWOS_DISPLAY2020_TEST=1` |
 
 The hooks, for any mod: `ModApi_Ball` (the ball's place, step, speed, loose), `ModApi_SpriteKind`

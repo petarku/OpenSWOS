@@ -28,6 +28,7 @@
 /* ---- external asm globals ---- */
 extern uint16_t _replayState;
 extern uint16_t _animPatternsState;
+#include "dos_mode.h"
 extern uint16_t _currentGameTick;
 extern uint16_t _trainingGame;
 extern uint16_t _goalCounter;
@@ -117,12 +118,23 @@ void AnimatedPatterns_SetOwnCell(int32_t slot)
         s_ownCell[slot] = 1;
 }
 
+/* The training ground (pitch 6) has no crowd: its "fan" rows are grass, and a tile's pair there is
+ * grass in another pattern. A match on it (the practice mod's TEAM TRAINING, a match on pitch 6) is a
+ * match to the game, which runs the crowd's animation there: its slots and its Rand() calls stay as
+ * they are (match state, recordings, netplay), only the picture keeps the grass the pitch has. (The
+ * career's training game never animates: _trainingGame.) */
+static int32_t no_crowd_drawn(void)
+{
+    extern uint16_t _pitchNumberAndType;
+    return (_pitchNumberAndType >> 8) == 5;
+}
+
 /* The drawn tile of a cell the animation has just flipped -- unless the cell is drawn in
- * this game's own artwork. */
+ * this game's own artwork, or there is no crowd to draw. */
 static void set_drawn_tile(int32_t slot, uint32_t tileIndex)
 {
     extern uint8_t *_s_pitchFullPtrs[];
-    if (slot < 0 || slot >= 2310 || tileIndex >= 2310 || s_ownCell[slot])
+    if (slot < 0 || slot >= 2310 || tileIndex >= 2310 || s_ownCell[slot] || no_crowd_drawn())
         return;
     _s_pitchFullPtrs[slot] = _pitchChunkyBuffer + (size_t)tileIndex * 256;
 }
@@ -138,8 +150,20 @@ static void swapTwoRandomIndicesFromAnimPatternsTable(void)
     uint16_t r1, r2;
     uint8_t tmp;
 
-    r1 = (uint16_t)((Rand() * 63) >> 8);
-    r2 = (uint16_t)((Rand() * 63) >> 8);
+    if (_gGameplayStyle == GAMEPLAY_XBLA) {
+        /* The Xbox 360 game's crowd does not draw from Rand: with the camera at an end
+         * its Rand still steps once a frame, where this shuffle takes sixteen (measured
+         * on a recording, docs/DOS_GAMEPLAY.md section 11). The crowd is kept moving
+         * with numbers that are a function of the match's own state and cost Rand
+         * nothing. */
+        extern int8_t _kRandomTable[];
+        uint8_t at = (uint8_t)(_currentGameTick * 7u + _animPatternsIndex * 13u);
+        r1 = (uint16_t)(((uint8_t)_kRandomTable[at] * 63) >> 8);
+        r2 = (uint16_t)(((uint8_t)_kRandomTable[(uint8_t)(at + 101u)] * 63) >> 8);
+    } else {
+        r1 = (uint16_t)((Rand() * 63) >> 8);
+        r2 = (uint16_t)((Rand() * 63) >> 8);
+    }
 
     tmp = _animPatternsRandomTable[r2];
     _animPatternsRandomTable[r2] = _animPatternsRandomTable[r1];
@@ -382,6 +406,8 @@ void AnimatedPatterns_SyncTileMirror(int32_t first, int32_t count)
     const uint32_t *slots = (const uint32_t *)(void *)_pitchDatBuffer;
     int32_t i;
 
+    if (no_crowd_drawn())
+        return;                     /* (the training ground: the picture never followed the slots) */
     for (i = first; i < first + count && i < 2310; i++) {
         uint32_t tileIndex;
         if (s_ownCell[i])

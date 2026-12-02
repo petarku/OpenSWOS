@@ -1852,6 +1852,7 @@ static void Rebuild_CompetitionSlotPointers(void)
          * them again put a team in two groups (career_season.c s_cupPickNoDraw) */
         extern int32_t SaveJson_RestoreCupPickList(void);
         extern void Career_RestoreCupPickListWithoutDraw(void);
+        NatComps_CupRestore();      /* (the continental cup's record: format and names, nat_comps.c) */
         if (!SaveJson_RestoreCupPickList())
             Career_RestoreCupPickListWithoutDraw();
         NatCm_RestoreRecord();      /* (CONMEBOL's league, the coach's: its record again, nat_wcq.c) */
@@ -1859,6 +1860,8 @@ static void Rebuild_CompetitionSlotPointers(void)
         NatCc_RestoreRecord();      /* (CONCACAF's) */
         NatAfc_RestoreRecord();     /* (AFC's) */
         NatOfc_RestoreRecord();     /* (OFC's) */
+        NatCupq_RestoreRecord();    /* (a continental cup's qualifying group) */
+        NatNl_RestoreRecord();      /* (the Nations League's group) */
         compTablePtr = (void **)&_careerCupPickList;
     } else {
         uint16_t tableIdx = (_selTeamNumber == 0xFFFF)

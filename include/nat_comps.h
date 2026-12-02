@@ -42,6 +42,23 @@ int32_t NatComps_FillEuro(void);
 /* The same from the qualifiers (nat_qual.c, n = 24): best-ranked first for the pots, then drawn. */
 int32_t NatComps_FillEuroWith(const uint16_t *teams, int32_t n);
 
+/* The continental cups (the spec's "Continental cups", step A: the field by the ranking): the coach's
+ * cup this season -- AFCON, the Gold Cup, the Asian Cup, the Copa America or the OFC Nations Cup, by
+ * his team's confederation and the cycle -- given today's format and its field, drawn, in the
+ * career's copy (at the season's start); on a load the copy's format and names put back. The record
+ * and whether the coach's team is in it (else invitation and friendlies); NULL no cup this season.
+ * NatComps_CupDrawn: the compId's list is taken in group order (diy_competition.c isDrawnEuro). */
+void    NatComps_CupSeasonStart(void);
+void    NatComps_CupRestore(void);
+void   *NatComps_CupRecord(int32_t *in);
+int32_t NatComps_CupDrawn(uint8_t compId);
+/* Step B (nat_wcrest.c's qualifying): the coach's cup filled from its qualifiers once decided (1 the
+ * coach's team in it); a cup's career copy (0 AFCON, 1 Gold Cup, 2 Asian Cup, 3 Copa, 4 OFC); its
+ * short name for the notices. */
+int32_t NatComps_CupQualified(const uint16_t *teams, int32_t n);
+void   *NatComps_CupCopy(int32_t cup);
+const char *NatComps_CupShortName(int32_t cup);
+
 /* The World Cup's teams: each confederation's best-ranked up to its direct places (UEFA 16, CAF 9,
  * AFC 8, CONCACAF 6, CONMEBOL 6, OFC 1) + the 2 best-ranked of the six play-off teams, until
  * qualifying is built (phases 4-5); drawn from 4 pots of 12 into 12 groups and written into the

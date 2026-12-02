@@ -250,6 +250,7 @@ extern char _aThanksForAllYo[];
 extern char _aThanksForAllYo_0[];
 extern char _aThirdPlacePlay[];
 extern char _aThirdPlaceAndFinal[];
+extern char _aThirdPlaceFinalShort[];
 extern char _aThirdRound[];
 extern char _aThisSeasonAndW[];
 extern char _aThisSeasonAndW_0[];
@@ -882,16 +883,17 @@ ON_OFF_TABLE(_allPlTeamsEqualStrTable, _allPlayerTeamsEqual);
 ON_OFF_TABLE(_autoSaveHlStrTable,      _autoSaveHighlights);
 ON_OFF_TABLE(_menuMusicStrTable,       _menuMusic);
 
-/* OPTIONS -> GAMEPLAY: AMIGA / DOS / XBOX / AMIGA 60 / MOON, indexed by _gameplayStyleOption
- * (dos_gameplay.c, GAMEPLAY_*; the Amiga build never reaches XBOX or AMIGA 60). Same shape as
+/* OPTIONS -> GAMEPLAY: AMIGA / DOS / XBLA / AMIGA 60 / MOON, indexed by _gameplayStyleOption
+ * (dos_gameplay.c, GAMEPLAY_*; the Amiga build never reaches XBLA or AMIGA 60). Same shape as
  * the ON/OFF tables above; spelled out because the entries are not _aOff/_aOn. */
-extern char _aAmigaStyle[], _aDosStyle[], _aXboxStyle[], _aAmiga60Style[], _aMoonStyle[];
+extern char _aAmigaStyle[], _aDosStyle[], _aXboxStyle[], _aAmiga60Style[], _aMoonStyle[],
+            _aXblaStyle[];
 extern uint16_t _gameplayStyleOption;
 struct __attribute__((packed)) {
     void    *indexPtr; uint16_t base; void    *entries[5];
 } _gameplayStyleStrTable = {
     (&_gameplayStyleOption), 0,
-    { (void *)_aAmigaStyle, (void *)_aDosStyle, (void *)_aXboxStyle, (void *)_aAmiga60Style,
+    { (void *)_aAmigaStyle, (void *)_aDosStyle, (void *)_aXblaStyle, (void *)_aAmiga60Style,
       (void *)_aMoonStyle }
 };
 
@@ -1540,7 +1542,8 @@ void *_roundStringTable[28] = {
     _aIcAapCup,              /* 24 */
     _aIcDerby,               /* 25 */
     _aIcChallenger,          /* 26 */
-    _aThirdPlaceAndFinal,    /* 27: World 2026-27's 48-team World Cup's last stage (nat_comps.c) */
+    _aThirdPlaceFinalShort,  /* 27: World 2026-27's 48-team World Cup's last stage (nat_comps.c): the
+                              *  career screen's row, short (the owner, 2026-12-01) */
 };
 void *_rndStringTable[15] = {
     _aRnd1,
