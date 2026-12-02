@@ -4,6 +4,7 @@
 #include "career_run.h"
 #include "menu_system.h"
 #include "game_types.h"
+#include "mod_api.h"
 
 extern uint8_t  _currentMenu[];
 extern volatile uint16_t _shortFire;
@@ -46,6 +47,7 @@ volatile int32_t gCareerRunQuiet;
 volatile int32_t gCareerRunShow;
 volatile int32_t gCareerRunStopAtEnd;
 volatile int32_t gCareerRunRollover;
+volatile int32_t gCareerRunCallups;
 
 int32_t CareerRun_Active(void) { return gCareerRunSeasons > 0; }
 
@@ -141,6 +143,67 @@ static void career_screen(void)
     _shortFire = 1;
 }
 
+/* A national coach's squad short of its 20 (the job's first season, a retirement): called up
+ * as career_autopilot.c's national_callups does (the PC golden test's), so a national career
+ * runs too -- the nation's dearest players, from its home league's clubs first, then every
+ * club. 1 when it called some up (the career screen is set up again). */
+static int32_t national_callups(void)
+{
+    extern uint16_t _isNationalSelector, _careerNumPlayers;
+    extern uint8_t  _nationalTeamNationality, _nationalTeamFileId;
+    extern int32_t  Career_PeekTeam(uint16_t teamId, TeamFileEx *out);
+    extern void     Career_ShowAddInternationalPlayerDialog(uint16_t homeOrAbroadFlag);
+    extern void     SetNationalSelectorButtons(void);
+    extern void     ContestMenuOnReturn(void);
+    enum { kMax = 400 };
+    static struct { uint16_t team, slot, price; } cand[kMax];
+    static TeamFileEx t;
+    int32_t n, added = 0, pass, f, o, p, i, j;
+    if (_isNationalSelector == 0 || _careerNumPlayers >= 20)
+        return 0;
+    for (pass = 0; pass < 2 && _careerNumPlayers < 20; pass++) {
+        n = 0;
+        for (f = 0; f < 100 && n < kMax; f++) {
+            if ((pass == 0) != (f == _nationalTeamFileId) || f == 72 || (f >= 80 && f <= 85))
+                continue;
+            for (o = 0; o < 256 && n < kMax; o++) {
+                const uint16_t team = (uint16_t)(f << 8 | o);
+                if (!Career_PeekTeam(team, &t))
+                    break;
+                for (p = 0; p < 16 && n < kMax; p++)
+                    if ((uint8_t)t.players[p].playerName[0] != 0xFF &&
+                        (uint8_t)t.players[p].nationality == _nationalTeamNationality) {
+                        cand[n].team = team;
+                        cand[n].slot = (uint16_t)p;
+                        cand[n].price = (uint8_t)t.players[p].price;
+                        n++;
+                    }
+            }
+        }
+        for (i = 1; i < n; i++)         /* dearest first, then team and slot */
+            for (j = i; j > 0 && (cand[j].price > cand[j - 1].price ||
+                                  (cand[j].price == cand[j - 1].price &&
+                                   (cand[j].team < cand[j - 1].team ||
+                                    (cand[j].team == cand[j - 1].team && cand[j].slot < cand[j - 1].slot)))); j--) {
+                const __typeof__(cand[0]) x = cand[j];
+                cand[j] = cand[j - 1];
+                cand[j - 1] = x;
+            }
+        for (i = 0; i < n && _careerNumPlayers < 20; i++) {
+            const uint16_t before = _careerNumPlayers;
+            if (ModApi_CallUpPlayer(cand[i].team, cand[i].slot) != 0)
+                continue;
+            Career_ShowAddInternationalPlayerDialog(2);
+            if (_careerNumPlayers > before)
+                added++;
+        }
+    }
+    gCareerRunCallups += added;
+    ContestMenuOnReturn();
+    SetNationalSelectorButtons();
+    return added > 0;
+}
+
 void CareerRun_Tick(void)
 {
     const Menu *menu;
@@ -183,6 +246,8 @@ void CareerRun_Tick(void)
         career_screen();
     } else if (menu->onInit == ContestMenuInit && s_continuing) {
         stop(CAREER_RUN_DONE);          /* the new season's screen: the run is done */
+    } else if (menu->onInit == ContestMenuInit && national_callups()) {
+        /* a national coach's squad filled: PLAY MATCH on the next pass */
     } else if (menu->onInit == ContestMenuInit) {
         /* The career's own screen: PLAY MATCH, which opens the match day's table. Never
          * NEXT MATCH: for the player's club that goes straight to the squad screen to PLAY

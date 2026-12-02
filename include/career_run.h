@@ -48,6 +48,7 @@ extern volatile int32_t gCareerRunStopAtEnd;
  * end-of-season screen -- CONTINUE CAREER, every competition's results and tables, the
  * memos -- to the next season's own screen. After a job offer was accepted there, say. */
 extern volatile int32_t gCareerRunRollover;
+extern volatile int32_t gCareerRunCallups;   /* read: national players it called up (a national coach's squad short of 20) */
 
 /* 1 while a run is on. The chairman sacks nobody then (career_status.c): a run is there to
  * play its seasons out with the club it started with, and results taken by VIEW RESULT got
