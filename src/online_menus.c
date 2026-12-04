@@ -18,6 +18,7 @@
  * and password and toggles its options; LOGIN goes to matchmaking in SWOS 2020's
  * own "server not connected" state, from where SETTINGS and RANKINGS open.
  */
+#include "string_utils.h"
 #include "test_rules.h"
 #include "world.h"            /* World_OnlineEnter / _Leave: online is 96/97 */
 #include "online_menus.h"
@@ -2246,9 +2247,11 @@ static void mpGameSetupMenu_OnDraw(void)
             snprintf(s_rowName[row], sizeof s_rowName[row], "WAITING...");
         set_entry(MpGameSetupMenu_cPlayers_01 + row, s_rowName[row], 0, s_lobbyCol.player[0]);
 
-        if (p->hasTeam)
+        if (p->hasTeam) {
+            /* (the name trimmed for the row only: the team record is sent and checked as it is) */
             snprintf(s_rowTeam[row], sizeof s_rowTeam[row], "%.17s", (char *)p->team.team.teamName);
-        else
+            StringTrimSpaces((uint8_t *)s_rowTeam[row]);
+        } else
             snprintf(s_rowTeam[row], sizeof s_rowTeam[row], "%s", mine ? "SELECT TEAM" : "-");
         set_entry(MpGameSetupMenu_teams_01 + row, s_rowTeam[row], canEdit,
                   canEdit ? s_lobbyCol.team[0] : kGray);
@@ -2973,9 +2976,9 @@ static void rate_match(const char *opponent, int32_t outcome, const char *why)
     s_rating = 3;
     s_rateSent = 0;
     s_rateIssues[0] = '\0';
-    if (getenv("SWOS_NO_RATING") ||
-        (!getenv("SWOS_RATE_MATCH") &&
-         (getenv("SWOS_LOBBY_READY") || getenv("SWOS_LIVE_FRAMES") || getenv("SWOS_MM_AUTO")))) {
+    /* SWOS United: the screen is OFF -- the test phase is over (Playa, 2026-12-03); the match
+     * report still goes, without a rating. SWOS_RATE_MATCH=1 shows it, to test the screen. */
+    if (getenv("SWOS_NO_RATING") || !getenv("SWOS_RATE_MATCH")) {
         MatchReport_Submit(0, "", s_rateResult);
         return;
     }
@@ -3370,6 +3373,10 @@ static void mmsOnDraw(void)
      * (include/match_report.h). */
     set_text(MmSettingsMenu_soundFxLabel, "SEND MATCH REPORTS");
     set_text(MmSettingsMenu_soundFx, MatchReport_Enabled() ? "ON" : "OFF");
+#ifndef SWOS_TEST_RULES
+    set_visible(MmSettingsMenu_soundFxLabel, 0);   /* (a public release sends none: match_report.c) */
+    set_visible(MmSettingsMenu_soundFx, 0);
+#endif
     mms_chat_rows_draw();
     if (FORK_HOOK(settingsDraw))
         online_menus_fork()->settingsDraw();

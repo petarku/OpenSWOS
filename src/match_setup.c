@@ -918,7 +918,7 @@ void InitGameRestoreTeams(void)
     /* Pick player card chance from table based on game length */
     uint16_t lenIdx = _gameLengthInGame;
     uint16_t *cardChanceTable = (uint16_t *)_playerCardChancesPerGameLength[lenIdx];
-#ifdef SWOS_SDL_BUILD   /* the replay rig is SDL-only */
+#ifdef SWOS_SDL_BUILD   /* the replay rig (replay_test.c) is the SDL build's */
     {   /* a recording that says where Rand stood here (replay_test.c) */
         extern int ReplayTest_RandBefore(uint8_t *seed, uint8_t *index, uint8_t *key);
         extern uint8_t _seed, _randXorIndex, _randXorKey;
@@ -980,7 +980,7 @@ void InitGameRestoreTeams(void)
     /* Random teamPlayingUp and teamStarting */
     _teamPlayingUp = (uint16_t)((Rand() & 1) + 1);
     _teamStarting = (uint16_t)((Rand() & 1) + 1);
-#ifdef SWOS_SDL_BUILD
+#ifdef SWOS_SDL_BUILD   /* the replay rig (replay_test.c) is the SDL build's */
     {
         extern int ReplayTest_KickOffDraw(int which);
         int up = ReplayTest_KickOffDraw(1), starting = ReplayTest_KickOffDraw(2);

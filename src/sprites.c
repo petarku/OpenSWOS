@@ -2584,7 +2584,7 @@ void BuildSpriteBandAndGeneralRenderStacks(void)
             if (_gGameplayStyle == GAMEPLAY_XBLA)
                 onScreen = XblaView_OnScreen(a1->x.s.i, (int16_t)(a1->y.s.i - a1->z.s.i),
                                              a0->pixWidth, a0->nlines);
-#ifdef SWOS_SDL_BUILD      /* the replay rig is SDL-only (replay_test.h) */
+#ifdef SWOS_SDL_BUILD   /* the replay rig (replay_test.c) is the SDL build's */
             if (ReplayTest_Running()) {
                 int rec = ReplayTest_RecordedOnScreen(a1);
                 if (rec >= 0) onScreen = ReplayTest_OnScreenSeen(onScreen, rec);

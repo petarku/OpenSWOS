@@ -92,7 +92,7 @@ Later, you can open the setup again from the Start menu: **OpenSWOS → OpenSWOS
 
 ### macOS
 
-1. Double-click **`OpenSWOS-macOS.dmg`**. A window opens with **SWOS.app** and your
+1. Double-click **`SWOS-United-macOS.dmg`**. A window opens with **SWOS.app** and your
    **Applications** folder.
 2. Drag **SWOS.app** onto **Applications**.
 3. Open **SWOS.app** from Applications. It is signed and checked by Apple, so it opens like
