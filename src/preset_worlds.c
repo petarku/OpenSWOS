@@ -17,8 +17,9 @@
  */
 #include "game_types.h"
 #include "world.h"
+#include "project_identity.h"   /* PROJECT_PRESET_WORLD_SCREEN */
 
-#if defined(SWOS_SDL_BUILD) && SWOS_WORLDS
+#if defined(SWOS_SDL_BUILD) && SWOS_WORLDS && PROJECT_PRESET_WORLD_SCREEN
 
 #include "menu_load_json.h"
 #include "world_cups.h"
@@ -610,7 +611,7 @@ void PresetWorlds_SelfTest(void)
     fflush(stdout);
 }
 
-#else   /* the Amiga, a build without the worlds: the original PRESET COMPETITION */
+#else   /* the Amiga, a build without the worlds, PROJECT_PRESET_WORLD_SCREEN 0: the original PRESET COMPETITION */
 
 int32_t PresetWorlds_Choose(void)    { return 0; }
 int32_t PresetWorlds_WorldList(void) { return 0; }

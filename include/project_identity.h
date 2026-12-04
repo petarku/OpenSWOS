@@ -161,6 +161,10 @@
  * cups, its countries' leagues), 0 OpenSWOS's "NO PRESET COMPETITIONS FOR THIS WORLD" notice.
  * SWOS United: shown (the owner, 2026-11-24). */
 #define PROJECT_WORLD_PRESETS   1
+/* PRESET COMPETITION's first screen (src/preset_worlds.c: CLASSIC / WORLD 26/27 / HISTORIC, each
+ * switching the world on the spot). 0: the original PRESET COMPETITION in the world the game is
+ * in, as on the Amiga -- one world at a time (swos-united-amiga, the5ar 2026-12-04). */
+#define PROJECT_PRESET_WORLD_SCREEN 0
 /* SWOS.exe --shared-challenges-pack (src/main.c, src/united_scn.c): SWOS 2020's shared custom
  * challenges as an Amiga pack mod, as the Amiga has no network. SWOS United's (united_scn.c is
  * the fork's); undefined in OpenSWOS. */
